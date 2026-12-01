@@ -44,13 +44,16 @@ export class NutritionReportsController {
     @CurrentUser() user: AuthUser,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('sasaran') sasaran?: string,
     @Query('akgTarget') akgTarget?: string,
     @Query('schoolLevel') schoolLevel?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
     const data = await this.service.findAll({
-      startDate, endDate, akgTarget, schoolLevel,
+      startDate, endDate,
+      sasaran: sasaran || akgTarget,
+      schoolLevel,
       page: page ? +page : 1,
       limit: limit ? +limit : 20,
     }, sppgScope(user));

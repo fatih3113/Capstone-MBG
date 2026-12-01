@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { findAkgTarget, defaultSasaranFromLevel } from '../akg/akg.constants';
 
 @Injectable()
 export class DashboardService {
@@ -11,26 +12,31 @@ export class DashboardService {
     // Filter per SPPG (Admin SPPG). Super Admin: sppgId undefined -> tanpa filter.
     const byUser = sppgId ? { user: { sppgId } } : {};
     const userScope = sppgId ? { sppgId } : {};
+    const schoolScope = sppgId ? { sppgId } : {};
+
     const whereMenuRequest = { ...(dateFilter ? { submittedAt: dateFilter } : {}), ...byUser };
     const whereRating = { ...(dateFilter ? { ratedAt: dateFilter } : {}), ...byUser };
     const whereFeedback = { ...(dateFilter ? { submittedAt: dateFilter } : {}), ...byUser };
-    const whereScan = { ...(dateFilter ? { scannedAt: dateFilter } : {}), ...byUser };
+    const whereMenu = {
+      ...(dateFilter ? { date: dateFilter } : {}),
+      ...(sppgId ? { school: { sppgId } } : {}),
+    };
 
     const [
       totalMenuRequests,
       totalFoodRatings,
       totalFeedbacks,
-      totalScans,
+      totalMenusScheduled,
       avgRatingAgg,
       menuRequestsByStatus,
       consumptionDistribution,
       topFavorites,
-      recentScans,
+      recentMenusRaw,
       posyanduCount,
       schoolCount,
       posyanduUsers,
       totalUsers,
-      posyanduScans,
+      posyanduMenusCount,
     ] = await Promise.all([
       // Total usulan menu
       this.prisma.menuRequest.count({ where: whereMenuRequest }),
@@ -41,8 +47,8 @@ export class DashboardService {
       // Total feedback
       this.prisma.foodFeedback.count({ where: whereFeedback }),
 
-      // Total scan
-      this.prisma.scanHistory.count({ where: whereScan }),
+      // Total jadwal menu MBG
+      this.prisma.mbgMenu.count({ where: whereMenu }),
 
       // Rata-rata rating
       this.prisma.foodRating.aggregate({
@@ -68,33 +74,40 @@ export class DashboardService {
       // Top 5 makanan favorit
       this.prisma.foodRating.groupBy({
         by: ['foodName'],
-        _avg: { rating: true },
         _count: { id: true },
         where: whereRating,
-        orderBy: { _avg: { rating: 'desc' } },
+        orderBy: { _count: { id: 'desc' } },
         take: 5,
       }),
 
-      // 10 scan terbaru
-      this.prisma.scanHistory.findMany({
+      // 10 jadwal menu MBG terbaru
+      this.prisma.mbgMenu.findMany({
         take: 10,
-        orderBy: { scannedAt: 'desc' },
-        where: whereScan,
+        orderBy: { date: 'desc' },
+        where: whereMenu,
         include: {
-          user: { select: { name: true, email: true, schoolLevel: true } },
-          predictions: {
-            include: { food: { select: { name: true, category: true } } },
-            take: 5,
+          school: { select: { id: true, name: true, level: true, city: true } },
+          items: {
+            include: {
+              food: {
+                select: {
+                  id: true,
+                  name: true,
+                  category: true,
+                  nutrition: true,
+                },
+              },
+            },
           },
         },
       }),
 
       // ── Ringkasan per lembaga ──────────────────────────────
       // Jumlah lembaga Posyandu
-      this.prisma.school.count({ where: { level: 'Posyandu', ...userScope } }),
+      this.prisma.school.count({ where: { level: 'Posyandu', ...schoolScope } }),
 
       // Jumlah lembaga Sekolah (selain Posyandu)
-      this.prisma.school.count({ where: { level: { not: 'Posyandu' }, ...userScope } }),
+      this.prisma.school.count({ where: { level: { not: 'Posyandu' }, ...schoolScope } }),
 
       // Pengguna Posyandu
       this.prisma.user.count({ where: { role: 'student', schoolLevel: 'Posyandu', ...userScope } }),
@@ -102,21 +115,78 @@ export class DashboardService {
       // Total pengguna mobile
       this.prisma.user.count({ where: { role: 'student', ...userScope } }),
 
-      // Scan oleh pengguna Posyandu
-      this.prisma.scanHistory.count({
+      // Menu untuk Posyandu
+      this.prisma.mbgMenu.count({
         where: {
-          ...(dateFilter ? { scannedAt: dateFilter } : {}),
-          user: { schoolLevel: 'Posyandu', ...userScope },
+          ...whereMenu,
+          school: { level: 'Posyandu', ...schoolScope },
         },
       }),
     ]);
+
+    // Evaluasi status gizi untuk recent menus
+    let totalMenusMeetingTarget = 0;
+    const recentMenus = recentMenusRaw.map((m) => {
+      let totalCalories = 0;
+      let totalProtein = 0;
+      let totalCarbs = 0;
+      let totalFat = 0;
+
+      for (const item of m.items) {
+        const nut = item.food.nutrition;
+        const factor = (item.portionGram || 100) / 100;
+        if (nut) {
+          totalCalories += (nut.calories || 0) * factor;
+          totalProtein += (nut.protein || 0) * factor;
+          totalCarbs += (nut.carbs || 0) * factor;
+          totalFat += (nut.fat || 0) * factor;
+        }
+      }
+
+      const sasaranKey = (m as any).sasaran || defaultSasaranFromLevel(m.school?.level);
+      const target = findAkgTarget(sasaranKey);
+
+      let statusEnergi: 'di_bawah' | 'dalam_rentang' | 'di_atas' = 'di_bawah';
+      if (target) {
+        const tm = target.perMakan;
+        if (totalCalories < tm.energiMin) statusEnergi = 'di_bawah';
+        else if (totalCalories > tm.energiMax) statusEnergi = 'di_atas';
+        else {
+          statusEnergi = 'dalam_rentang';
+          totalMenusMeetingTarget++;
+        }
+      }
+
+      return {
+        id: m.id,
+        date: m.date.toISOString().split('T')[0],
+        dayName: m.dayName,
+        school: m.school,
+        sasaran: sasaranKey,
+        sasaranLabel: target?.sasaranLabel ?? sasaranKey,
+        nutrition: {
+          calories: Math.round(totalCalories * 10) / 10,
+          protein: Math.round(totalProtein * 10) / 10,
+          carbs: Math.round(totalCarbs * 10) / 10,
+          fat: Math.round(totalFat * 10) / 10,
+        },
+        statusEnergi,
+        foods: m.items.map((i) => i.food.name),
+      };
+    });
+
+    const menusMeetingTargetPct =
+      recentMenusRaw.length > 0
+        ? +((totalMenusMeetingTarget / recentMenusRaw.length) * 100).toFixed(1)
+        : 100;
 
     return {
       summary: {
         totalMenuRequests,
         totalFoodRatings,
         totalFeedbacks,
-        totalScans,
+        totalMenusScheduled,
+        menusMeetingTargetPct,
         avgFoodRating: avgRatingAgg._avg.rating
           ? +avgRatingAgg._avg.rating.toFixed(2)
           : null,
@@ -125,12 +195,12 @@ export class DashboardService {
         sekolah: {
           institutions: schoolCount,
           users: totalUsers - posyanduUsers,
-          scans: totalScans - posyanduScans,
+          menus: totalMenusScheduled - posyanduMenusCount,
         },
         posyandu: {
           institutions: posyanduCount,
           users: posyanduUsers,
-          scans: posyanduScans,
+          menus: posyanduMenusCount,
         },
       },
       menuRequestsByStatus: menuRequestsByStatus.map((s) => ({
@@ -143,28 +213,15 @@ export class DashboardService {
       })),
       topFavorites: topFavorites.map((f) => ({
         foodName: f.foodName,
-        avgRating: f._avg.rating ? +f._avg.rating.toFixed(2) : 0,
         voteCount: f._count.id,
       })),
-      recentScans: recentScans.map((s) => ({
-        id: s.id,
-        scannedAt: s.scannedAt,
-        akgTarget: s.akgTarget,
-        user: s.user,
-        nutrition: {
-          calories: s.totalCalories,
-          protein: s.totalProtein,
-          carbs: s.totalCarbs,
-          fat: s.totalFat,
-        },
-        foods: s.predictions.map((p) => p.food.name),
-      })),
+      recentMenus,
     };
   }
 
   private buildDateFilter(startDate?: string, endDate?: string) {
-    if (!startDate && !endDate) return null;
-    const filter: any = {};
+    if (!startDate && !endDate) return undefined;
+    const filter: { gte?: Date; lte?: Date } = {};
     if (startDate) filter.gte = new Date(startDate);
     if (endDate) {
       const end = new Date(endDate);

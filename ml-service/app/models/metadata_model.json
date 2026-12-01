@@ -1,0 +1,59 @@
+{
+  "versi_sklearn": "1.6.1",
+  "target_utama": "status_energi",
+  "fitur_status_energi": [
+    "sasaran_id",
+    "protein_g",
+    "lemak_g",
+    "karbohidrat_g",
+    "serat_g",
+    "kalsium_mg",
+    "besi_mg"
+  ],
+  "label": {
+    "status_energi": [
+      "di_bawah",
+      "dalam_rentang",
+      "di_atas"
+    ],
+    "status_protein": [
+      "di_bawah",
+      "dalam_rentang",
+      "di_atas"
+    ],
+    "status_lemak": [
+      "di_bawah",
+      "dalam_rentang",
+      "di_atas"
+    ],
+    "status_karbohidrat": [
+      "di_bawah",
+      "dalam_rentang",
+      "di_atas"
+    ],
+    "status_serat": [
+      "di_bawah",
+      "terpenuhi"
+    ],
+    "status_kalsium": [
+      "di_bawah",
+      "terpenuhi"
+    ],
+    "status_besi": [
+      "di_bawah",
+      "terpenuhi"
+    ]
+  },
+  "sasaran": [
+    "balita",
+    "tk_paud",
+    "sd_1_3",
+    "sd_4_6_rata",
+    "smp_rata",
+    "sma_rata",
+    "ibu_hamil_rata",
+    "ibu_menyusui_rata"
+  ],
+  "asumsi": "Standar per makan dari sheet Standar_Per_Makan (AKG Permenkes 28/2019 x persentase juknis BGN); data latih simulasi",
+  "catatan": "Hasil model adalah indikasi, bukan diagnosis gizi."
+}

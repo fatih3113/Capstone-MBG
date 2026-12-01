@@ -863,3 +863,408 @@ The column `users.account_status` does not exist in the current database.
     at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
     at async l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
     at async AuthController.login (D:\Project-Capstone\backend\src\controllers\auth.controller.ts:100:20)
+2026-11-25 11:39:29 [error]: [GET] /api/v1/sppg/by-code/SPPG-3374-001 - 
+Invalid `prisma.sppg.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:38
+
+  129   return;
+  130 }
+  131 
+→ 132 const sppg = await prisma.sppg.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.sppg.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:38
+
+  129   return;
+  130 }
+  131 
+→ 132 const sppg = await prisma.sppg.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SppgController.findByCode (D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:20)
+2026-11-25 11:39:29 [error]: [GET] /api/v1/mbg-menu/date/2025-06-09 - 
+Invalid `prisma.mbgMenu.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:41
+
+  117 
+  118 date.setHours(0, 0, 0, 0);
+  119 
+→ 120 const menu = await prisma.mbgMenu.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.mbgMenu.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:41
+
+  117 
+  118 date.setHours(0, 0, 0, 0);
+  119 
+→ 120 const menu = await prisma.mbgMenu.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at MbgMenuController.getMenuByDate (D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:20)
+2026-11-25 11:39:29 [error]: [POST] /api/v1/auth/register - 
+Invalid `prisma.user.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\auth.controller.ts:53:46
+
+  50 }
+  51 
+  52 // Cek email duplikat
+→ 53 const existingUser = await prisma.user.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.user.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\auth.controller.ts:53:46
+
+  50 }
+  51 
+  52 // Cek email duplikat
+→ 53 const existingUser = await prisma.user.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at AuthController.register (D:\Project-Capstone\backend\src\controllers\auth.controller.ts:53:28)
+2026-11-25 11:39:34 [error]: [GET] /api/v1/sppg/by-code/SPPG-TIDAKADA-999 - 
+Invalid `prisma.sppg.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:38
+
+  129   return;
+  130 }
+  131 
+→ 132 const sppg = await prisma.sppg.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.sppg.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:38
+
+  129   return;
+  130 }
+  131 
+→ 132 const sppg = await prisma.sppg.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SppgController.findByCode (D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:20)
+2026-11-25 11:39:34 [error]: [GET] /api/v1/schools - 
+Invalid `prisma.school.findMany()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:43
+
+  50 try {
+  51   const { level, city, search, sppg_id } = req.query;
+  52 
+→ 53   const schools = await prisma.school.findMany(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.school.findMany()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:43
+
+  50 try {
+  51   const { level, city, search, sppg_id } = req.query;
+  52 
+→ 53   const schools = await prisma.school.findMany(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SchoolController.getSchoolsFiltered (D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:23)
+2026-11-25 11:39:34 [error]: [POST] /api/v1/auth/login - 
+Invalid `prisma.user.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\auth.controller.ts:200:38
+
+  197 const { email, password } = req.body;
+  198 
+  199 // Find user
+→ 200 const user = await prisma.user.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.user.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\auth.controller.ts:200:38
+
+  197 const { email, password } = req.body;
+  198 
+  199 // Find user
+→ 200 const user = await prisma.user.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at AuthController.login (D:\Project-Capstone\backend\src\controllers\auth.controller.ts:200:20)
+2026-11-25 11:39:39 [error]: [GET] /api/v1/sppg/by-code/sppg-3374-001 - 
+Invalid `prisma.sppg.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:38
+
+  129   return;
+  130 }
+  131 
+→ 132 const sppg = await prisma.sppg.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.sppg.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:38
+
+  129   return;
+  130 }
+  131 
+→ 132 const sppg = await prisma.sppg.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SppgController.findByCode (D:\Project-Capstone\backend\src\controllers\sppg.controller.ts:132:20)
+2026-11-25 11:39:39 [error]: [GET] /api/v1/schools/non-existent-id - 
+Invalid `prisma.school.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:42
+
+  25  */
+  26 getSchoolById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  27   try {
+→ 28     const school = await prisma.school.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.school.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:42
+
+  25  */
+  26 getSchoolById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  27   try {
+→ 28     const school = await prisma.school.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SchoolController.getSchoolById (D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:22)
+2026-11-25 11:39:39 [error]: [POST] /api/v1/auth/login - 
+Invalid `prisma.user.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\auth.controller.ts:200:38
+
+  197 const { email, password } = req.body;
+  198 
+  199 // Find user
+→ 200 const user = await prisma.user.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.user.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\auth.controller.ts:200:38
+
+  197 const { email, password } = req.body;
+  198 
+  199 // Find user
+→ 200 const user = await prisma.user.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at AuthController.login (D:\Project-Capstone\backend\src\controllers\auth.controller.ts:200:20)
+2026-11-25 11:42:58 [error]: [GET] /api/v1/mbg-menu/date/2025-06-09 - 
+Invalid `prisma.mbgMenu.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:41
+
+  117 
+  118 date.setHours(0, 0, 0, 0);
+  119 
+→ 120 const menu = await prisma.mbgMenu.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.mbgMenu.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:41
+
+  117 
+  118 date.setHours(0, 0, 0, 0);
+  119 
+→ 120 const menu = await prisma.mbgMenu.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at MbgMenuController.getMenuByDate (D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:20)
+2026-11-25 11:43:03 [error]: [GET] /api/v1/schools - 
+Invalid `prisma.school.findMany()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:43
+
+  50 try {
+  51   const { level, city, search, sppg_id } = req.query;
+  52 
+→ 53   const schools = await prisma.school.findMany(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.school.findMany()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:43
+
+  50 try {
+  51   const { level, city, search, sppg_id } = req.query;
+  52 
+→ 53   const schools = await prisma.school.findMany(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SchoolController.getSchoolsFiltered (D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:23)
+2026-11-25 11:43:08 [error]: [GET] /api/v1/schools/non-existent-id - 
+Invalid `prisma.school.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:42
+
+  25  */
+  26 getSchoolById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  27   try {
+→ 28     const school = await prisma.school.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.school.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:42
+
+  25  */
+  26 getSchoolById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  27   try {
+→ 28     const school = await prisma.school.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SchoolController.getSchoolById (D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:22)
+2026-11-25 12:34:02 [error]: [GET] /api/v1/mbg-menu/date/2025-06-09 - 
+Invalid `prisma.mbgMenu.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:41
+
+  117 
+  118 date.setHours(0, 0, 0, 0);
+  119 
+→ 120 const menu = await prisma.mbgMenu.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.mbgMenu.findFirst()` invocation in
+D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:41
+
+  117 
+  118 date.setHours(0, 0, 0, 0);
+  119 
+→ 120 const menu = await prisma.mbgMenu.findFirst(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at MbgMenuController.getMenuByDate (D:\Project-Capstone\backend\src\controllers\mbg-menu.controller.ts:120:20)
+2026-11-25 12:34:07 [error]: [GET] /api/v1/schools - 
+Invalid `prisma.school.findMany()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:43
+
+  50 try {
+  51   const { level, city, search, sppg_id } = req.query;
+  52 
+→ 53   const schools = await prisma.school.findMany(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.school.findMany()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:43
+
+  50 try {
+  51   const { level, city, search, sppg_id } = req.query;
+  52 
+→ 53   const schools = await prisma.school.findMany(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SchoolController.getSchoolsFiltered (D:\Project-Capstone\backend\src\controllers\school.controller.ts:53:23)
+2026-11-25 12:34:12 [error]: [GET] /api/v1/schools/non-existent-id - 
+Invalid `prisma.school.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:42
+
+  25  */
+  26 getSchoolById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  27   try {
+→ 28     const school = await prisma.school.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+PrismaClientInitializationError: 
+Invalid `prisma.school.findUnique()` invocation in
+D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:42
+
+  25  */
+  26 getSchoolById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  27   try {
+→ 28     const school = await prisma.school.findUnique(
+Can't reach database server at `localhost:5432`
+
+Please make sure your database server is running at `localhost:5432`.
+    at $n.handleRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:7615)
+    at $n.handleAndLogRequestError (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6623)
+    at $n.request (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:121:6307)
+    at l (D:\Project-Capstone\backend\node_modules\@prisma\client\runtime\library.js:130:9633)
+    at SchoolController.getSchoolById (D:\Project-Capstone\backend\src\controllers\school.controller.ts:28:22)

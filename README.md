@@ -1,6 +1,6 @@
-# Foodler – Aplikasi Deteksi & Analisis Gizi MBG
+# MBG Nutrition – Sistem Manajemen Menu & Pemenuhan Gizi MBG
 
-Aplikasi mobile untuk mendeteksi komponen makanan ompreng MBG, menganalisis kandungan gizi, dan melaporkan preferensi makanan siswa.
+Sistem terintegrasi untuk pengelolaan jadwal distribusi menu Makan Bergizi Gratis (MBG), evaluasi kecukupan gizi terhadap standar AKG Permenkes 28/2019, pembanding evaluasi berbasis Machine Learning, serta pelaporan preferensi dan masukan makanan.
 
 ---
 
@@ -9,11 +9,11 @@ Aplikasi mobile untuk mendeteksi komponen makanan ompreng MBG, menganalisis kand
 | Layer | Stack |
 |-------|-------|
 | **Mobile** | Flutter + Dart |
-| **Backend** | Node.js + Express + TypeScript |
+| **Backend Mobile** | Node.js + Express + TypeScript |
+| **Backend Dashboard** | NestJS + TypeScript |
+| **Frontend Dashboard** | React + TypeScript + Vite |
+| **Machine Learning Service** | Python + FastAPI + Scikit-Learn |
 | **Database** | PostgreSQL + Prisma ORM |
-| **State Management** | Provider (Flutter) |
-| **Navigasi** | GoRouter |
-| **Dashboard Web** | HTML + CSS + Vanilla JS (Chart.js) |
 
 ---
 

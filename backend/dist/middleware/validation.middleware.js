@@ -1,7 +1,7 @@
 "use strict";
 // Middleware Validasi Input: memastikan format data yang dikirim oleh pengguna pada payload request (login, register, update profil, simpan scan) sesuai aturan sebelum diproses controller.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validateSaveScan = exports.validateUpdateProfile = exports.validateRegister = exports.validateLogin = void 0;
+exports.validateUpdateProfile = exports.validateRegister = exports.validateLogin = void 0;
 const express_validator_1 = require("express-validator");
 // Daftar nilai alergi makanan yang diizinkan dan diakui oleh sistem.
 const VALID_ALLERGIES = ['kacang', 'telur', 'susu', 'ikan', 'udang', 'gandum', 'kedelai', 'lainnya'];
@@ -111,15 +111,5 @@ exports.validateRegister = [
 // Validasi pembaruan profil pengguna: memeriksa format data alergi jika dikirim.
 exports.validateUpdateProfile = [
     ...allergyValidators,
-];
-// Validasi penyimpanan hasil scan: memeriksa total kalori, protein, dan array hasil deteksi makanan beserta confidence score.
-exports.validateSaveScan = [
-    (0, express_validator_1.body)('total_calories').isFloat({ min: 0 }).withMessage('Total kalori tidak valid'),
-    (0, express_validator_1.body)('total_protein').isFloat({ min: 0 }).withMessage('Total protein tidak valid'),
-    (0, express_validator_1.body)('predictions').isArray({ min: 1 }).withMessage('Prediksi tidak boleh kosong'),
-    (0, express_validator_1.body)('predictions.*.food_id').notEmpty().withMessage('Food ID diperlukan'),
-    (0, express_validator_1.body)('predictions.*.confidence')
-        .isFloat({ min: 0, max: 1 })
-        .withMessage('Confidence harus antara 0-1'),
 ];
 //# sourceMappingURL=validation.middleware.js.map

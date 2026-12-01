@@ -51,12 +51,6 @@ class ApiConstants {
   // Endpoint rekap dan rekomendasi gizi harian/mingguan.
   static const String nutrition = '/nutrition';
   static const String nutritionByFood = '/nutrition/food/{foodId}';
-  static const String nutritionDaily = '/nutrition/daily';
-  static const String nutritionWeekly = '/nutrition/weekly';
-  static const String nutritionRecommendation = '/nutrition/recommendation';
-  // Legacy aliases
-  static const String dailyNutrition = '/nutrition/daily';
-  static const String weeklyNutrition = '/nutrition/weekly';
 
   // Endpoint jadwal dan menu program MBG per sekolah.
   static const String mbgMenu = '/mbg-menu';
@@ -64,24 +58,8 @@ class ApiConstants {
   static const String mbgMenuByDate = '/mbg-menu/date/{date}';
   static const String mbgMenuBySchool = '/mbg-menu/school/{schoolId}';
 
-  // Endpoint klasifikasi gambar makanan via machine learning di backend.
-  static const String predictions = '/predictions';
-  static const String predictImage = '/predictions/classify';
-
-  // Endpoint riwayat pemindaian makanan pengguna.
-  static const String scanHistory = '/scan-history';
-  static const String scanHistoryDetail = '/scan-history/{id}';
-  static const String saveScan = '/scan-history/save';
-
   // Endpoint daftar sekolah terdaftar.
   static const String schools = '/schools';
-
-  // Endpoint statistik dan ringkasan data gizi.
-  static const String stats = '/stats';
-  static const String statsDaily = '/stats/daily';
-  static const String statsWeekly = '/stats/weekly';
-  static const String statsTopFoods = '/stats/top-foods';
-  static const String statsSummary = '/stats/summary';
 
   // Endpoint unggah media/gambar ke penyimpanan cloud.
   static const String uploadImage = '/storage/upload';

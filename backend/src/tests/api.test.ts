@@ -52,21 +52,6 @@ describe('MBG Menu API', () => {
 });
 
 describe('Stats API', () => {
-  it('should return 401 for daily stats without auth', async () => {
-    const res = await request(app).get('/api/v1/stats/daily');
-    expect(res.status).toBe(401);
-  });
-
-  it('should return 401 for weekly stats without auth', async () => {
-    const res = await request(app).get('/api/v1/stats/weekly');
-    expect(res.status).toBe(401);
-  });
-
-  it('should return 401 for top-foods without auth', async () => {
-    const res = await request(app).get('/api/v1/stats/top-foods');
-    expect(res.status).toBe(401);
-  });
-
   it('should return 401 for summary without auth', async () => {
     const res = await request(app).get('/api/v1/stats/summary');
     expect(res.status).toBe(401);
@@ -91,27 +76,8 @@ describe('Schools API', () => {
 });
 
 describe('Nutrition API', () => {
-  it('should return 401 for daily nutrition without auth', async () => {
-    const res = await request(app).get('/api/v1/nutrition/daily');
-    expect(res.status).toBe(401);
-  });
-
-  it('should return 401 for recommendation without auth', async () => {
-    const res = await request(app).get('/api/v1/nutrition/recommendation');
-    expect(res.status).toBe(401);
-  });
-});
-
-describe('Scan History API', () => {
-  it('should return 401 for scan history without auth', async () => {
-    const res = await request(app).get('/api/v1/scan-history');
-    expect(res.status).toBe(401);
-  });
-
-  it('should return 401 for save scan without auth', async () => {
-    const res = await request(app)
-      .post('/api/v1/scan-history/save')
-      .send({ total_calories: 500, predictions: [] });
+  it('should return 401 for food nutrition without auth', async () => {
+    const res = await request(app).get('/api/v1/nutrition/food/some-id');
     expect(res.status).toBe(401);
   });
 });
@@ -126,13 +92,6 @@ describe('User API', () => {
     const res = await request(app)
       .put('/api/v1/users/profile/update')
       .send({ name: 'Test' });
-    expect(res.status).toBe(401);
-  });
-});
-
-describe('Prediction API', () => {
-  it('should return 401 for classify without auth', async () => {
-    const res = await request(app).post('/api/v1/predictions/classify');
     expect(res.status).toBe(401);
   });
 });

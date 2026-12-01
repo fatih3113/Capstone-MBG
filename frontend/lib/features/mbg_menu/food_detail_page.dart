@@ -8,7 +8,6 @@ import '../../core/theme/app_text_styles.dart';
 import '../../data/models/food_model.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../shared/widgets/nutrition_card.dart';
-import '../../shared/widgets/custom_button.dart';
 
 class FoodDetailPage extends StatelessWidget {
   final FoodModel food;
@@ -214,14 +213,6 @@ class FoodDetailPage extends StatelessWidget {
                     ),
                   ],
 
-                  const SizedBox(height: 24),
-                  // CustomButton: tombol cepat untuk langsung mengarahkan pengguna ke fitur pemindaian kamera.
-                  CustomButton(
-                    label: 'Scan Makanan Ini',
-                    onPressed: () => context.go('/scan'),
-                    icon: const Icon(Icons.qr_code_scanner_rounded,
-                      color: Colors.white, size: 18),
-                  ),
                   const SizedBox(height: 24),
                 ],
               ),

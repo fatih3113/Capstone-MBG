@@ -422,40 +422,6 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 }
 .search-box .form-input:focus { box-shadow: none; }
 
-/* ── Modal ──────────────────────────────────────────────────── */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
-  backdrop-filter: blur(2px);
-}
-
-.modal {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  padding: 28px;
-  width: 100%;
-  max-width: 460px;
-  box-shadow: var(--shadow-lg);
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  animation: modal-in .2s ease;
-}
-
-@keyframes modal-in {
-  from { opacity: 0; transform: scale(.95) translateY(8px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-.modal__title { font-size: 18px; font-weight: 700; }
-.modal__actions { display: flex; justify-content: flex-end; gap: 10px; }
-
 /* ── Login page ─────────────────────────────────────────────── */
 .login-page {
   min-height: 100vh;
@@ -661,9 +627,11 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 ================================================================ */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 1000;
-  background: rgba(0,0,0,.45);
+  background: rgba(0,0,0,.5);
   display: flex; align-items: center; justify-content: center;
-  padding: 1rem;
+  padding: 1.5rem;
+  overflow-y: auto;
+  backdrop-filter: blur(2px);
 }
 .modal {
   background: var(--color-surface);
@@ -671,10 +639,14 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   width: 100%; max-width: 560px;
   max-height: 90vh;
   display: flex; flex-direction: column;
-  box-shadow: 0 24px 64px rgba(0,0,0,.2);
+  box-shadow: 0 24px 64px rgba(0,0,0,.25);
   animation: modal-in .18s ease;
+  overflow: hidden;
+  position: relative;
+  margin: auto;
 }
-.modal--sm { max-width: 400px; }
+.modal--sm { max-width: 420px; }
+.modal--lg { max-width: 760px; }
 @keyframes modal-in {
   from { opacity: 0; transform: translateY(20px) scale(.96); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -683,20 +655,57 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 1.25rem 1.5rem;
   border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+  background: var(--color-surface);
 }
-.modal__title { font-size: 1.05rem; font-weight: 700; color: var(--color-text); }
+.modal__title { font-size: 1.1rem; font-weight: 700; color: var(--color-text); }
 .modal__close {
   background: none; border: none; cursor: pointer;
-  color: var(--color-text-3); padding: .25rem; border-radius: 6px;
+  color: var(--color-text-3); padding: .35rem; border-radius: 6px;
   display: flex; align-items: center;
   transition: background .15s, color .15s;
 }
 .modal__close:hover { background: var(--color-border); color: var(--color-text); }
-.modal__body { padding: 1.5rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 1rem; }
+.modal__body {
+  padding: 1.5rem;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(90vh - 140px);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Pastikan semua elemen form di dalam modal tidak pernah menyusut gepeng */
+.modal__body > * {
+  flex-shrink: 0;
+  min-height: fit-content;
+}
+
+/* Custom scrollbar untuk modal__body agar jelas terlihat scrollable */
+.modal__body::-webkit-scrollbar {
+  width: 8px;
+}
+.modal__body::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+.modal__body::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+.modal__body::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
 .modal__footer {
   padding: 1rem 1.5rem;
   border-top: 1px solid var(--color-border);
   display: flex; gap: .75rem; justify-content: flex-end;
+  flex-shrink: 0;
+  background: var(--color-surface);
 }
 
 /* Form inside modal */

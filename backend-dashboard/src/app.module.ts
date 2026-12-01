@@ -16,6 +16,7 @@ import { SchoolsModule } from './schools/schools.module';
 import { SppgModule } from './sppg/sppg.module';
 import { UsersModule } from './users/users.module';
 import { SppgVerificationModule } from './sppg-verification/sppg-verification.module';
+import { AkgModule } from './akg/akg.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { SppgVerificationModule } from './sppg-verification/sppg-verification.mo
     SppgModule,
     UsersModule,
     SppgVerificationModule,
+    AkgModule,
   ],
   providers: [
     // Global rate-limit guard

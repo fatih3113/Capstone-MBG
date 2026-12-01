@@ -122,19 +122,50 @@ export const distributionApi = {
 
   // ── CRUD ─────────────────────────────────────────────────────
   createSchedule: (body: {
-    schoolId: string; date: string;
+    schoolId: string; date: string; sasaran?: string;
     items: { foodId: string; portionGram: number }[];
   }) =>
     apiClient.post<{ success: boolean; message: string; data: any }>('/distribution/schedule', body),
 
   updateSchedule: (id: string, body: {
-    schoolId?: string; date?: string;
+    schoolId?: string; date?: string; sasaran?: string;
     items?: { foodId: string; portionGram: number }[];
   }) =>
     apiClient.put<{ success: boolean; message: string; data: any }>(`/distribution/schedule/${id}`, body),
 
   deleteSchedule: (id: string) =>
     apiClient.delete<{ success: boolean; message: string }>(`/distribution/schedule/${id}`),
+
+  uploadMenuPhoto: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('photo', file);
+    return apiClient.post<{ success: boolean; message: string; data: { imageUrl: string } }>(
+      `/distribution/schedule/${id}/photo`,
+      fd,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+  },
+};
+
+// ── Mesin Aturan AKG MBG ──────────────────────────────────────────────
+export const akgApi = {
+  targets: () =>
+    apiClient.get<{ success: boolean; data: any[] }>('/akg/targets'),
+
+  assessMenu: (body: {
+    sasaran: string;
+    jenisKelamin?: string;
+    items: { foodId: string; portionGram: number }[];
+  }) =>
+    apiClient.post<{ success: boolean; data: any }>('/menus/assess', body),
+
+  recommendMenu: (body: {
+    sasaran: string;
+    schoolId: string;
+    tanggal?: string;
+    limit?: number;
+  }) =>
+    apiClient.post<{ success: boolean; data: any[] }>('/menus/recommend', body),
 };
 
 // ── Makanan (Foods CRUD) ────────────────────────────────────────────

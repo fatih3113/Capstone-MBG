@@ -1,4 +1,4 @@
-// Halaman Pengaturan (Settings): konfigurasi tema gelap/terang, preferensi notifikasi pengingat makan, hapus riwayat scan, dan informasi versi aplikasi.
+// Halaman Pengaturan (Settings): konfigurasi tema gelap/terang, preferensi notifikasi pengingat makan, dan informasi versi aplikasi.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -74,25 +74,6 @@ class SettingsPage extends StatelessWidget {
             ]),
             const SizedBox(height: 20),
 
-            // Bagian Privasi & Data (Hapus riwayat pemindaian)
-            Text('Privasi & Data', style: AppTextStyles.titleMedium.copyWith(
-              color: AppColors.textSecondary)),
-            const SizedBox(height: 10),
-            _SettingsCard(children: [
-              _SettingsTile(
-                icon: Icons.delete_outline_rounded,
-                label: 'Hapus Riwayat Scan',
-                iconColor: AppColors.error,
-                onTap: () => _showDeleteConfirm(context),
-              ),
-              _SettingsTile(
-                icon: Icons.privacy_tip_outlined,
-                label: 'Kebijakan Privasi',
-                onTap: () {},
-              ),
-            ]),
-            const SizedBox(height: 20),
-
             // Bagian Informasi Aplikasi (Versi & Institusi Capstone)
             Text('Tentang', style: AppTextStyles.titleMedium.copyWith(
               color: AppColors.textSecondary)),
@@ -117,30 +98,6 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  // Dialog konfirmasi sebelum menghapus seluruh rekaman riwayat pemindaian makanan.
-  void _showDeleteConfirm(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16)),
-        title: const Text('Hapus Riwayat?'),
-        content: const Text(
-          'Semua riwayat scan akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // Kartu berlatar putih dengan garis pembatas (Divider) tipis antar-pengaturan.

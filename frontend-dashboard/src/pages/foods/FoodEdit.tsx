@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { foodsApi } from '@/api/endpoints';
+import { useAuth } from '@/hooks/useAuth';
 import type { FoodItem } from '@/types/api.types';
 import { X, Check } from 'lucide-react';
 import { emptyNutr } from './types';
@@ -14,6 +15,7 @@ interface FoodEditProps {
 }
 
 export default function FoodEdit({ food, categories, onSuccess, onClose }: FoodEditProps) {
+  const { isSppgAdmin } = useAuth();
   const [form, setForm] = useState<FoodForm>({
     name: food.name,
     category: food.category,
@@ -38,8 +40,11 @@ export default function FoodEdit({ food, categories, onSuccess, onClose }: FoodE
     setSaving(true); setError('');
     try {
       const body = {
-        name: form.name, category: form.category, description: form.description || null,
-        isActive: form.isActive, nutrition: form.nutrition,
+        name: form.name,
+        category: form.category,
+        description: form.description || null,
+        isActive: form.isActive,
+        nutrition: isSppgAdmin ? undefined : form.nutrition,
       };
       const res = await foodsApi.update(food.id, body as Parameters<typeof foodsApi.update>[1]);
       if (!res.data.success) { setError(res.data.message); setSaving(false); return; }
@@ -58,7 +63,7 @@ export default function FoodEdit({ food, categories, onSuccess, onClose }: FoodE
         </div>
         <div className="modal__body">
           {error && <div className="alert alert--error" style={{ marginBottom: '.75rem' }}>{error}</div>}
-          <FoodFormFields form={form} setForm={setForm} categories={categories} />
+          <FoodFormFields form={form} setForm={setForm} categories={categories} hideNutrition={isSppgAdmin} />
         </div>
         <div className="modal__footer">
           <button className="btn btn--ghost" onClick={onClose} disabled={saving}>Batal</button>

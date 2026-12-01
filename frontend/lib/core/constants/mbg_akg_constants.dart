@@ -13,6 +13,7 @@ class MbgAkgConstants {
       proteinMin: 5,  proteinMax: 8,
       lemakMin: 3,    lemakMax: 6,
       karbohidratMin: 18, karbohidratMax: 27,
+      seratMin: 3.5,
     ),
     MbgSasaran(
       id: 'sd_1_3',
@@ -21,6 +22,7 @@ class MbgAkgConstants {
       proteinMin: 6,  proteinMax: 10,
       lemakMin: 4,    lemakMax: 7,
       karbohidratMin: 22, karbohidratMax: 34,
+      seratMin: 5.25,
     ),
     MbgSasaran(
       id: 'sd_4_6',
@@ -29,6 +31,7 @@ class MbgAkgConstants {
       proteinMin: 8,  proteinMax: 12,
       lemakMin: 5,    lemakMax: 9,
       karbohidratMin: 26, karbohidratMax: 39,
+      seratMin: 6.3,
     ),
     MbgSasaran(
       id: 'smp_mts',
@@ -37,6 +40,7 @@ class MbgAkgConstants {
       proteinMin: 10, proteinMax: 15,
       lemakMin: 6,    lemakMax: 11,
       karbohidratMin: 30, karbohidratMax: 45,
+      seratMin: 7.0,
     ),
     MbgSasaran(
       id: 'sma_smk',
@@ -45,6 +49,7 @@ class MbgAkgConstants {
       proteinMin: 11, proteinMax: 17,
       lemakMin: 6,    lemakMax: 12,
       karbohidratMin: 33, karbohidratMax: 50,
+      seratMin: 7.0,
     ),
   ];
 
@@ -57,6 +62,7 @@ class MbgAkgConstants {
       proteinMin: 4,  proteinMax: 7,
       lemakMin: 3,    lemakMax: 5,
       karbohidratMin: 15, karbohidratMax: 22,
+      seratMin: 2.1,
     ),
     MbgSasaran(
       id: 'ibu_hamil',
@@ -65,6 +71,7 @@ class MbgAkgConstants {
       proteinMin: 14, proteinMax: 20,
       lemakMin: 7,    lemakMax: 13,
       karbohidratMin: 37, karbohidratMax: 56,
+      seratMin: 8.75,
     ),
     MbgSasaran(
       id: 'ibu_menyusui',
@@ -73,6 +80,7 @@ class MbgAkgConstants {
       proteinMin: 15, proteinMax: 22,
       lemakMin: 8,    lemakMax: 14,
       karbohidratMin: 41, karbohidratMax: 62,
+      seratMin: 9.1,
     ),
   ];
 
@@ -119,6 +127,9 @@ class MbgSasaran {
   final double karbohidratMin;
   final double karbohidratMax;
 
+  // Target minimum serat (gram)
+  final double seratMin;
+
   const MbgSasaran({
     required this.id,
     required this.label,
@@ -130,6 +141,7 @@ class MbgSasaran {
     required this.lemakMax,
     required this.karbohidratMin,
     required this.karbohidratMax,
+    this.seratMin = 0,
   });
 
   /// Status perbandingan gizi vs target
@@ -139,6 +151,8 @@ class MbgSasaran {
   String compareLemak(double value) => _compare(value, lemakMin, lemakMax);
   String compareKarbohidrat(double value) =>
       _compare(value, karbohidratMin, karbohidratMax);
+  String compareSerat(double value) =>
+      value >= seratMin ? 'within' : 'below';
 
   String _compare(double value, double min, double max) {
     if (value < min) return 'below';

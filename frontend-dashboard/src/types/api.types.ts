@@ -80,12 +80,14 @@ export interface DashboardSummary {
   totalMenuRequests: number;
   totalFoodRatings: number;
   totalFeedbacks: number;
-  totalScans: number;
+  totalScans?: number;
+  totalMenusScheduled?: number;
+  menusMeetingTargetPct?: number;
   avgFoodRating: number | null;
 }
 
 export interface StatusCount { status: string; count: number; }
-export interface FavoriteFood { foodName: string; avgRating: number; voteCount: number; }
+export interface FavoriteFood { foodName: string; avgRating?: number; voteCount: number; }
 
 export interface RecentScan {
   id: string;
@@ -96,10 +98,23 @@ export interface RecentScan {
   foods: string[];
 }
 
+export interface RecentMenu {
+  id: string;
+  date: string;
+  dayName: string;
+  school: { id: string; name: string; level: string; city: string | null };
+  sasaran: string;
+  sasaranLabel: string;
+  nutrition: { calories: number; protein: number; carbs: number; fat: number };
+  statusEnergi: 'di_bawah' | 'dalam_rentang' | 'di_atas';
+  foods: string[];
+}
+
 export interface InstitutionStat {
   institutions: number;
   users: number;
-  scans: number;
+  scans?: number;
+  menus?: number;
 }
 
 export interface InstitutionSummary {
@@ -113,7 +128,8 @@ export interface DashboardOverview {
   menuRequestsByStatus: StatusCount[];
   consumptionSummary: StatusCount[];
   topFavorites: FavoriteFood[];
-  recentScans: RecentScan[];
+  recentScans?: RecentScan[];
+  recentMenus?: RecentMenu[];
 }
 
 // Menu Requests
@@ -183,21 +199,39 @@ export interface FeedbackRecord {
   user: { name: string; schoolLevel: string | null };
 }
 
-// Nutrition Reports
+// Nutrition Reports (Laporan Gizi Menu MBG)
 export interface NutritionReport {
   id: string;
-  scannedAt: string;
-  akgTarget: string | null;
-  user: { name: string; email: string; schoolLevel: string | null; class_: string | null };
-  estimatedNutrition: {
+  date: string;
+  dayName: string;
+  school: { id?: string; name: string; level: string; city: string | null };
+  sasaran: string;
+  sasaranLabel: string;
+  targetPerMakan?: any;
+  nutrition: {
+    calories: number; protein: number; carbs: number; fat: number;
+    fiber: number; calcium: number; iron: number;
+  };
+  statusEnergi: 'di_bawah' | 'dalam_rentang' | 'di_atas';
+  kriteriaTerpenuhi: number;
+  totalKriteria: number;
+  isMemenuhiTarget: boolean;
+  foods: { name: string; category: string; portionGram: number }[];
+  disclaimer: string;
+  // Legacy fields untuk backward compatibility
+  scannedAt?: string;
+  akgTarget?: string | null;
+  user?: { name: string; email: string; schoolLevel: string | null; class_?: string | null };
+  estimatedNutrition?: {
     calories: number; protein: number; carbs: number; fat: number; fiber: number;
   };
-  foods: { name: string; category: string; confidence: number; portionGram: number }[];
-  disclaimer: string;
 }
 
 export interface NutritionStats {
-  totalScans: number;
+  totalMenusScheduled?: number;
+  menuMemenuhiTargetCount?: number;
+  persentaseMemenuhiTarget?: number;
+  totalScans?: number;
   avgCalories: number;
   avgProtein: number;
   avgCarbs: number;
@@ -239,8 +273,12 @@ export interface DistributionRecord {
   id: string;
   date: string;
   dayName: string;
-  school: { name: string; level: string; city: string | null };
+  sasaran?: string | null;
+  imageUrl?: string | null;
+  schoolId?: string;
+  school: { id?: string; name: string; level: string; city: string | null };
   foods: DistributionMenuItem[];
+  items?: { foodId: string; portionGram: number; food?: any }[];
 }
 
 export interface School {
@@ -250,6 +288,7 @@ export interface School {
 
 export interface FoodOption {
   id: string; name: string; category: string;
+  nutrition?: FoodNutrition | null;
 }
 
 // ── CRUD Makanan ──────────────────────────────────────────────────────
@@ -377,4 +416,85 @@ export interface SppgOption {
   provinsi: string;
   kabupatenKota: string;
   kecamatan: string;
+}
+
+// ── Mesin Aturan AKG MBG ──────────────────────────────────────────────
+export type AkgKriteriaStatus = 'di_bawah' | 'dalam_rentang' | 'di_atas' | 'terpenuhi' | 'belum_dapat_dinilai';
+
+export interface NutrientAssessmentItem {
+  nilai: number;
+  min: number;
+  max?: number;
+  status: AkgKriteriaStatus;
+  isComplete: boolean;
+}
+
+export interface MenuAssessmentResult {
+  sasaran: string;
+  sasaranLabel: string;
+  jenisKelamin: 'laki-laki' | 'perempuan';
+  disclaimer: string;
+  totalGizi: {
+    energiKkal: number;
+    proteinG: number;
+    lemakG: number;
+    karbohidratG: number;
+    seratG: number;
+    kalsiumMg: number;
+    besiMg: number;
+  };
+  targetPerMakan: {
+    energiMin: number;
+    energiMax: number;
+    proteinMin: number;
+    proteinMax: number;
+    lemakMin: number;
+    lemakMax: number;
+    karbohidratMin: number;
+    karbohidratMax: number;
+    seratMin: number;
+    kalsiumMin: number;
+    besiMin: number;
+  };
+  statusKriteria: {
+    energi: NutrientAssessmentItem;
+    protein: NutrientAssessmentItem;
+    lemak: NutrientAssessmentItem;
+    karbohidrat: NutrientAssessmentItem;
+    serat: NutrientAssessmentItem;
+    kalsium: NutrientAssessmentItem;
+    besi: NutrientAssessmentItem;
+  };
+  jumlahKriteriaTerpenuhi: number;
+  totalKriteriaDinilai: number;
+  isSemuaKriteriaTerpenuhi: boolean;
+  warnings: string[];
+  hasilMl?: {
+    statusEnergiPembanding: string;
+    isModelAvailable: boolean;
+    selisihDenganAturan: boolean;
+    keterangan: string;
+    statusProteinPembanding?: string;
+    statusLemakPembanding?: string;
+    statusKarbohidratPembanding?: string;
+    statusSeratPembanding?: string;
+    statusKalsiumPembanding?: string;
+    statusBesiPembanding?: string;
+  };
+  genderComparisons?: Array<{
+    jenisKelamin: 'laki-laki' | 'perempuan';
+    energiMin: number;
+    energiMax: number;
+    statusEnergi: AkgKriteriaStatus;
+    kriteriaTerpenuhi: number;
+  }>;
+}
+
+export interface AkgTargetRow {
+  sasaranId: string;
+  sasaranLabel: string;
+  kelompok: 'utama' | 'tambahan';
+  jenisKelamin: 'laki-laki' | 'perempuan';
+  harian: any;
+  perMakan: any;
 }

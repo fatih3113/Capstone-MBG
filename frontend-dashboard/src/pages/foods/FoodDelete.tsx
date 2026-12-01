@@ -36,7 +36,7 @@ export default function FoodDelete({ food, onSuccess, onClose }: FoodDeleteProps
           <div className="delete-confirm">
             <AlertTriangle size={36} color="#ef4444" />
             <p>Hapus <strong>{food.name}</strong> secara permanen?</p>
-            <p className="delete-confirm__sub">Jika sudah dipakai di jadwal atau scan, gunakan Nonaktifkan saja.</p>
+            <p className="delete-confirm__sub">Jika sudah dipakai di jadwal distribusi, gunakan Nonaktifkan saja.</p>
           </div>
         </div>
         <div className="modal__footer">

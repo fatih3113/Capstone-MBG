@@ -1,13 +1,31 @@
 import {
-  Controller, Get, Post, Put, Delete,
+  Controller, Get, Post, Put, Delete, Patch,
   Param, Query, Body, Res, UseGuards, HttpCode, HttpStatus,
+  UploadedFile, UseInterceptors, BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname, join } from 'path';
+import { existsSync, mkdirSync } from 'fs';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminRoleGuard } from '../auth/guards/admin-role.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthUser, sppgScope } from '../auth/roles';
 import { DistributionService } from './distribution.service';
+
+// Storage multer untuk foto menu MBG
+const menuPhotoStorage = diskStorage({
+  destination: (_req, _file, cb) => {
+    const dir = join(process.cwd(), 'uploads', 'menus');
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `menu_${uniqueSuffix}${extname(file.originalname)}`);
+  },
+});
 
 @Controller('distribution')
 @UseGuards(JwtAuthGuard, AdminRoleGuard)
@@ -66,11 +84,41 @@ export class DistributionController {
   async create(@CurrentUser() user: AuthUser, @Body() body: {
     schoolId: string;
     date: string;
-    items: { foodId: string; portionGram: number }[];
+    sasaran?: string;
+    items: { foodId: string; portionGram: number; nutrition?: any }[];
   }) {
     try {
       const data = await this.svc.createSchedule(body, sppgScope(user));
       return { success: true, message: 'Jadwal berhasil dibuat', data };
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  }
+
+  /** POST /distribution/schedule/:id/photo — upload foto menu */
+  @Post('schedule/:id/photo')
+  @UseInterceptors(FileInterceptor('photo', {
+    storage: menuPhotoStorage,
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
+    fileFilter: (_req, file, cb) => {
+      const allowed = /jpeg|jpg|png|webp/;
+      if (allowed.test(extname(file.originalname).toLowerCase()) && allowed.test(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(new BadRequestException('Hanya file gambar (jpg, png, webp) yang diizinkan.'), false);
+      }
+    },
+  }))
+  async uploadPhoto(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) return { success: false, message: 'Tidak ada file yang diunggah.' };
+    try {
+      const imageUrl = `/uploads/menus/${file.filename}`;
+      const data = await this.svc.updateSchedule(id, { imageUrl }, sppgScope(user));
+      return { success: true, message: 'Foto menu berhasil diunggah', data: { imageUrl, menu: data } };
     } catch (err: any) {
       return { success: false, message: err.message };
     }
@@ -84,7 +132,8 @@ export class DistributionController {
     @Body() body: {
       schoolId?: string;
       date?: string;
-      items?: { foodId: string; portionGram: number }[];
+      sasaran?: string;
+      items?: { foodId: string; portionGram: number; nutrition?: any }[];
     },
   ) {
     try {

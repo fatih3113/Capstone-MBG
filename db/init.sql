@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict cDdLyT2BrDNZtLB4BRlepQn4uG71xIid7c5cynLBEPAC6dSPgZBU8dQ8GPiHaab
+\restrict uc2No4AgjBnSF3XJGqze9KaTX1U5Mf6jyOdDvsSfv5dkwK15pOedCCxBljyYoQP
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
@@ -19,29 +19,64 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+--
+-- Name: set_updated_at(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.set_updated_at() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.updated_at = CURRENT_TIMESTAMP;
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION public.set_updated_at() OWNER TO postgres;
+
+--
+-- Name: update_updated_at_column(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.update_updated_at_column() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+          BEGIN
+            NEW.updated_at = CURRENT_TIMESTAMP;
+            RETURN NEW;
+          END;
+          $$;
+
+
+ALTER FUNCTION public.update_updated_at_column() OWNER TO postgres;
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
 --
--- Name: daily_nutrition; Type: TABLE; Schema: public; Owner: -
+-- Name: deliveries; Type: TABLE; Schema: public; Owner: postgres
 --
 
-CREATE TABLE public.daily_nutrition (
+CREATE TABLE public.deliveries (
     id text NOT NULL,
-    user_id text NOT NULL,
-    date date NOT NULL,
-    total_calories double precision DEFAULT 0 NOT NULL,
-    total_protein double precision DEFAULT 0 NOT NULL,
-    total_carbs double precision DEFAULT 0 NOT NULL,
-    total_fat double precision DEFAULT 0 NOT NULL,
-    total_fiber double precision DEFAULT 0 NOT NULL,
-    total_scans integer DEFAULT 0 NOT NULL
+    batch_id text NOT NULL,
+    school_id text NOT NULL,
+    portions integer DEFAULT 0 NOT NULL,
+    status text DEFAULT 'PREPARED'::text NOT NULL,
+    sent_at timestamp(3) without time zone,
+    received_at timestamp(3) without time zone,
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(3) without time zone NOT NULL,
+    CONSTRAINT deliveries_status_check CHECK ((status = ANY (ARRAY['PREPARED'::text, 'SENT'::text, 'RECEIVED'::text])))
 );
 
 
+ALTER TABLE public.deliveries OWNER TO postgres;
+
 --
--- Name: food_feedbacks; Type: TABLE; Schema: public; Owner: -
+-- Name: food_feedbacks; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.food_feedbacks (
@@ -60,8 +95,10 @@ CREATE TABLE public.food_feedbacks (
 );
 
 
+ALTER TABLE public.food_feedbacks OWNER TO postgres;
+
 --
--- Name: food_ratings; Type: TABLE; Schema: public; Owner: -
+-- Name: food_ratings; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.food_ratings (
@@ -75,8 +112,34 @@ CREATE TABLE public.food_ratings (
 );
 
 
+ALTER TABLE public.food_ratings OWNER TO postgres;
+
 --
--- Name: foods; Type: TABLE; Schema: public; Owner: -
+-- Name: food_safety_incidents; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.food_safety_incidents (
+    id text NOT NULL,
+    sppg_id text NOT NULL,
+    school_id text,
+    reported_by text NOT NULL,
+    incident_date date NOT NULL,
+    severity text DEFAULT 'LOW'::text NOT NULL,
+    affected_count integer DEFAULT 0 NOT NULL,
+    description text NOT NULL,
+    status text DEFAULT 'OPEN'::text NOT NULL,
+    resolved_at timestamp(3) without time zone,
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(3) without time zone NOT NULL,
+    CONSTRAINT food_safety_incidents_severity_check CHECK ((severity = ANY (ARRAY['LOW'::text, 'MEDIUM'::text, 'HIGH'::text]))),
+    CONSTRAINT food_safety_incidents_status_check CHECK ((status = ANY (ARRAY['OPEN'::text, 'INVESTIGATING'::text, 'RESOLVED'::text])))
+);
+
+
+ALTER TABLE public.food_safety_incidents OWNER TO postgres;
+
+--
+-- Name: foods; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.foods (
@@ -85,12 +148,15 @@ CREATE TABLE public.foods (
     category text NOT NULL,
     image_url text,
     description text,
-    is_active boolean DEFAULT true NOT NULL
+    is_active boolean DEFAULT true NOT NULL,
+    sppg_id text
 );
 
 
+ALTER TABLE public.foods OWNER TO postgres;
+
 --
--- Name: mbg_menu_items; Type: TABLE; Schema: public; Owner: -
+-- Name: mbg_menu_items; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.mbg_menu_items (
@@ -101,20 +167,26 @@ CREATE TABLE public.mbg_menu_items (
 );
 
 
+ALTER TABLE public.mbg_menu_items OWNER TO postgres;
+
 --
--- Name: mbg_menus; Type: TABLE; Schema: public; Owner: -
+-- Name: mbg_menus; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.mbg_menus (
     id text NOT NULL,
     school_id text NOT NULL,
     date date NOT NULL,
-    day_name text NOT NULL
+    day_name text NOT NULL,
+    sasaran character varying(50),
+    image_url text
 );
 
 
+ALTER TABLE public.mbg_menus OWNER TO postgres;
+
 --
--- Name: menu_requests; Type: TABLE; Schema: public; Owner: -
+-- Name: menu_requests; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.menu_requests (
@@ -129,8 +201,28 @@ CREATE TABLE public.menu_requests (
 );
 
 
+ALTER TABLE public.menu_requests OWNER TO postgres;
+
 --
--- Name: nutrition; Type: TABLE; Schema: public; Owner: -
+-- Name: notifications; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.notifications (
+    id text NOT NULL,
+    user_id text NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    type text DEFAULT 'distribution'::text NOT NULL,
+    data jsonb,
+    is_read boolean DEFAULT false NOT NULL,
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.notifications OWNER TO postgres;
+
+--
+-- Name: nutrition; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.nutrition (
@@ -153,47 +245,52 @@ CREATE TABLE public.nutrition (
 );
 
 
+ALTER TABLE public.nutrition OWNER TO postgres;
+
 --
--- Name: predictions; Type: TABLE; Schema: public; Owner: -
+-- Name: procurements; Type: TABLE; Schema: public; Owner: postgres
 --
 
-CREATE TABLE public.predictions (
+CREATE TABLE public.procurements (
     id text NOT NULL,
-    scan_id text NOT NULL,
-    food_id text NOT NULL,
-    confidence double precision NOT NULL,
-    portion_estimate_gram double precision DEFAULT 100 NOT NULL,
-    weight_input_gram double precision,
-    calories double precision,
-    protein double precision,
-    carbs double precision,
-    fat double precision
+    sppg_id text NOT NULL,
+    supplier_name text NOT NULL,
+    item_name text NOT NULL,
+    quantity numeric(12,2) NOT NULL,
+    unit text NOT NULL,
+    procured_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    notes text,
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(3) without time zone NOT NULL
 );
 
 
+ALTER TABLE public.procurements OWNER TO postgres;
+
 --
--- Name: scan_history; Type: TABLE; Schema: public; Owner: -
+-- Name: production_batches; Type: TABLE; Schema: public; Owner: postgres
 --
 
-CREATE TABLE public.scan_history (
+CREATE TABLE public.production_batches (
     id text NOT NULL,
-    user_id text NOT NULL,
-    image_url text,
-    scanned_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    total_calories double precision DEFAULT 0 NOT NULL,
-    total_protein double precision DEFAULT 0 NOT NULL,
-    total_carbs double precision DEFAULT 0 NOT NULL,
-    total_fat double precision DEFAULT 0 NOT NULL,
-    total_fiber double precision DEFAULT 0 NOT NULL,
-    status text DEFAULT 'success'::text NOT NULL,
-    akg_target text,
-    sensory_data jsonb,
-    consumption_data jsonb
+    sppg_id text NOT NULL,
+    batch_date date NOT NULL,
+    menu_name text NOT NULL,
+    portions_planned integer DEFAULT 0 NOT NULL,
+    portions_produced integer DEFAULT 0 NOT NULL,
+    qc_status text DEFAULT 'PENDING'::text NOT NULL,
+    qc_notes text,
+    finished_at timestamp(3) without time zone,
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(3) without time zone NOT NULL,
+    CONSTRAINT production_batches_qc_status_check CHECK ((qc_status = ANY (ARRAY['PASSED'::text, 'FAILED'::text, 'PENDING'::text])))
 );
 
 
+ALTER TABLE public.production_batches OWNER TO postgres;
+
 --
--- Name: schools; Type: TABLE; Schema: public; Owner: -
+-- Name: schools; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.schools (
@@ -201,12 +298,51 @@ CREATE TABLE public.schools (
     name text NOT NULL,
     level text NOT NULL,
     address text,
-    city text
+    city text,
+    sppg_id text
 );
 
 
+ALTER TABLE public.schools OWNER TO postgres;
+
 --
--- Name: users; Type: TABLE; Schema: public; Owner: -
+-- Name: sppgs; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.sppgs (
+    id text NOT NULL,
+    kode text,
+    nama text NOT NULL,
+    provinsi text NOT NULL,
+    kabupaten_kota text NOT NULL,
+    kecamatan text NOT NULL,
+    kelurahan_desa text NOT NULL,
+    alamat text,
+    latitude double precision,
+    longitude double precision,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(3) without time zone NOT NULL,
+    verification_status text DEFAULT 'APPROVED'::text NOT NULL,
+    rejection_reason text,
+    verified_by text,
+    verified_at timestamp(3) without time zone,
+    operational_status text DEFAULT 'ACTIVE'::text NOT NULL,
+    suspension_reason text,
+    suspended_at timestamp(3) without time zone,
+    is_3t boolean DEFAULT false NOT NULL,
+    kapasitas_porsi integer,
+    penanggung_jawab text,
+    kontak text,
+    CONSTRAINT sppgs_operational_status_check CHECK ((operational_status = ANY (ARRAY['ACTIVE'::text, 'SUSPENDED'::text, 'INACTIVE'::text]))),
+    CONSTRAINT sppgs_verification_status_check CHECK ((verification_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])))
+);
+
+
+ALTER TABLE public.sppgs OWNER TO postgres;
+
+--
+-- Name: users; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.users (
@@ -222,117 +358,30 @@ CREATE TABLE public.users (
     profile_image_url text,
     school_level text,
     created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp(3) without time zone NOT NULL
+    updated_at timestamp(3) without time zone NOT NULL,
+    sppg_id text,
+    allergies text[] DEFAULT ARRAY[]::text[] NOT NULL,
+    allergy_other text,
+    allergy_filled boolean DEFAULT false NOT NULL,
+    account_status text DEFAULT 'ACTIVE'::text NOT NULL,
+    CONSTRAINT users_account_status_check CHECK ((account_status = ANY (ARRAY['PENDING'::text, 'ACTIVE'::text, 'REJECTED'::text]))),
+    CONSTRAINT users_allergies_allowed_check CHECK ((allergies <@ ARRAY['kacang'::text, 'telur'::text, 'susu'::text, 'ikan'::text, 'udang'::text, 'gandum'::text, 'kedelai'::text, 'lainnya'::text])),
+    CONSTRAINT users_allergy_other_check CHECK (((allergy_other IS NULL) OR ('lainnya'::text = ANY (allergies))))
 );
 
 
---
--- Data for Name: daily_nutrition; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.daily_nutrition (id, user_id, date, total_calories, total_protein, total_carbs, total_fat, total_fiber, total_scans) FROM stdin;
-\.
-
+ALTER TABLE public.users OWNER TO postgres;
 
 --
--- Data for Name: food_feedbacks; Type: TABLE DATA; Schema: public; Owner: -
+-- Name: deliveries deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
-COPY public.food_feedbacks (id, user_id, food_id, food_name, taste_rating, texture_rating, aroma_rating, portion_rating, satisfaction_rating, consumption_status, suggestion, submitted_at) FROM stdin;
-\.
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT deliveries_pkey PRIMARY KEY (id);
 
 
 --
--- Data for Name: food_ratings; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.food_ratings (id, user_id, food_id, food_name, rating, reason, rated_at) FROM stdin;
-\.
-
-
---
--- Data for Name: foods; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.foods (id, name, category, image_url, description, is_active) FROM stdin;
-\.
-
-
---
--- Data for Name: mbg_menu_items; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.mbg_menu_items (id, menu_id, food_id, portion_gram) FROM stdin;
-\.
-
-
---
--- Data for Name: mbg_menus; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.mbg_menus (id, school_id, date, day_name) FROM stdin;
-\.
-
-
---
--- Data for Name: menu_requests; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.menu_requests (id, user_id, menu_name, reason, status, admin_note, submitted_at, updated_at) FROM stdin;
-\.
-
-
---
--- Data for Name: nutrition; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.nutrition (id, food_id, calories, protein, carbs, fat, fiber, sugar, sodium, calcium, iron, vitamin_c, vitamin_a, portion_gram, cooking_method, data_source) FROM stdin;
-\.
-
-
---
--- Data for Name: predictions; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.predictions (id, scan_id, food_id, confidence, portion_estimate_gram, weight_input_gram, calories, protein, carbs, fat) FROM stdin;
-\.
-
-
---
--- Data for Name: scan_history; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.scan_history (id, user_id, image_url, scanned_at, total_calories, total_protein, total_carbs, total_fat, total_fiber, status, akg_target, sensory_data, consumption_data) FROM stdin;
-\.
-
-
---
--- Data for Name: schools; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.schools (id, name, level, address, city) FROM stdin;
-\.
-
-
---
--- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.users (id, name, email, password_hash, role, school_id, class, gender, age, profile_image_url, school_level, created_at, updated_at) FROM stdin;
-796080e4-a3c8-4c14-a631-50cff3ef3f8c	Admin MBG	admin@mbg.test	$2a$12$GW/DplDaUqYMqgHizWgdXeXTxpncuX52OrsNcSt5oR3k0gIBbN56.	admin	\N	\N	\N	\N	\N	\N	2026-10-14 19:15:14.254	2026-10-14 19:15:14.254
-\.
-
-
---
--- Name: daily_nutrition daily_nutrition_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.daily_nutrition
-    ADD CONSTRAINT daily_nutrition_pkey PRIMARY KEY (id);
-
-
---
--- Name: food_feedbacks food_feedbacks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: food_feedbacks food_feedbacks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.food_feedbacks
@@ -340,7 +389,7 @@ ALTER TABLE ONLY public.food_feedbacks
 
 
 --
--- Name: food_ratings food_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: food_ratings food_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.food_ratings
@@ -348,7 +397,15 @@ ALTER TABLE ONLY public.food_ratings
 
 
 --
--- Name: foods foods_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: food_safety_incidents food_safety_incidents_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.food_safety_incidents
+    ADD CONSTRAINT food_safety_incidents_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: foods foods_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.foods
@@ -356,7 +413,7 @@ ALTER TABLE ONLY public.foods
 
 
 --
--- Name: mbg_menu_items mbg_menu_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: mbg_menu_items mbg_menu_items_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.mbg_menu_items
@@ -364,7 +421,7 @@ ALTER TABLE ONLY public.mbg_menu_items
 
 
 --
--- Name: mbg_menus mbg_menus_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: mbg_menus mbg_menus_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.mbg_menus
@@ -372,7 +429,7 @@ ALTER TABLE ONLY public.mbg_menus
 
 
 --
--- Name: menu_requests menu_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: menu_requests menu_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.menu_requests
@@ -380,7 +437,15 @@ ALTER TABLE ONLY public.menu_requests
 
 
 --
--- Name: nutrition nutrition_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: nutrition nutrition_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.nutrition
@@ -388,23 +453,23 @@ ALTER TABLE ONLY public.nutrition
 
 
 --
--- Name: predictions predictions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: procurements procurements_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
-ALTER TABLE ONLY public.predictions
-    ADD CONSTRAINT predictions_pkey PRIMARY KEY (id);
-
-
---
--- Name: scan_history scan_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.scan_history
-    ADD CONSTRAINT scan_history_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.procurements
+    ADD CONSTRAINT procurements_pkey PRIMARY KEY (id);
 
 
 --
--- Name: schools schools_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: production_batches production_batches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.production_batches
+    ADD CONSTRAINT production_batches_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: schools schools_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.schools
@@ -412,7 +477,23 @@ ALTER TABLE ONLY public.schools
 
 
 --
--- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: sppgs sppgs_kode_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.sppgs
+    ADD CONSTRAINT sppgs_kode_key UNIQUE (kode);
+
+
+--
+-- Name: sppgs sppgs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.sppgs
+    ADD CONSTRAINT sppgs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.users
@@ -420,43 +501,163 @@ ALTER TABLE ONLY public.users
 
 
 --
--- Name: daily_nutrition_user_id_date_key; Type: INDEX; Schema: public; Owner: -
+-- Name: deliveries_batch_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
-CREATE UNIQUE INDEX daily_nutrition_user_id_date_key ON public.daily_nutrition USING btree (user_id, date);
+CREATE INDEX deliveries_batch_id_idx ON public.deliveries USING btree (batch_id);
 
 
 --
--- Name: mbg_menus_school_id_date_key; Type: INDEX; Schema: public; Owner: -
+-- Name: deliveries_sent_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX deliveries_sent_at_idx ON public.deliveries USING btree (sent_at);
+
+
+--
+-- Name: food_safety_incidents_sppg_id_incident_date_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX food_safety_incidents_sppg_id_incident_date_idx ON public.food_safety_incidents USING btree (sppg_id, incident_date);
+
+
+--
+-- Name: food_safety_incidents_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX food_safety_incidents_status_idx ON public.food_safety_incidents USING btree (status);
+
+
+--
+-- Name: foods_sppg_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX foods_sppg_id_idx ON public.foods USING btree (sppg_id);
+
+
+--
+-- Name: mbg_menus_school_id_date_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX mbg_menus_school_id_date_key ON public.mbg_menus USING btree (school_id, date);
 
 
 --
--- Name: nutrition_food_id_key; Type: INDEX; Schema: public; Owner: -
+-- Name: notifications_user_id_is_read_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX notifications_user_id_is_read_idx ON public.notifications USING btree (user_id, is_read);
+
+
+--
+-- Name: nutrition_food_id_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX nutrition_food_id_key ON public.nutrition USING btree (food_id);
 
 
 --
--- Name: users_email_key; Type: INDEX; Schema: public; Owner: -
+-- Name: procurements_sppg_id_procured_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX procurements_sppg_id_procured_at_idx ON public.procurements USING btree (sppg_id, procured_at);
+
+
+--
+-- Name: production_batches_sppg_id_batch_date_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX production_batches_sppg_id_batch_date_idx ON public.production_batches USING btree (sppg_id, batch_date);
+
+
+--
+-- Name: sppgs_provinsi_kabupaten_kota_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX sppgs_provinsi_kabupaten_kota_idx ON public.sppgs USING btree (provinsi, kabupaten_kota);
+
+
+--
+-- Name: sppgs_verification_status_operational_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX sppgs_verification_status_operational_status_idx ON public.sppgs USING btree (verification_status, operational_status);
+
+
+--
+-- Name: users_account_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX users_account_status_idx ON public.users USING btree (account_status);
+
+
+--
+-- Name: users_email_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email);
 
 
 --
--- Name: daily_nutrition daily_nutrition_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: users_role_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
-ALTER TABLE ONLY public.daily_nutrition
-    ADD CONSTRAINT daily_nutrition_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+CREATE INDEX users_role_idx ON public.users USING btree (role);
 
 
 --
--- Name: food_feedbacks food_feedbacks_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: deliveries trg_deliveries_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_deliveries_updated_at BEFORE UPDATE ON public.deliveries FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: food_safety_incidents trg_incidents_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_incidents_updated_at BEFORE UPDATE ON public.food_safety_incidents FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: procurements trg_procurements_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_procurements_updated_at BEFORE UPDATE ON public.procurements FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: production_batches trg_production_batches_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_production_batches_updated_at BEFORE UPDATE ON public.production_batches FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: sppgs update_sppgs_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER update_sppgs_updated_at BEFORE UPDATE ON public.sppgs FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+
+--
+-- Name: deliveries deliveries_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT deliveries_batch_id_fkey FOREIGN KEY (batch_id) REFERENCES public.production_batches(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: deliveries deliveries_school_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.deliveries
+    ADD CONSTRAINT deliveries_school_id_fkey FOREIGN KEY (school_id) REFERENCES public.schools(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: food_feedbacks food_feedbacks_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.food_feedbacks
@@ -464,7 +665,7 @@ ALTER TABLE ONLY public.food_feedbacks
 
 
 --
--- Name: food_feedbacks food_feedbacks_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: food_feedbacks food_feedbacks_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.food_feedbacks
@@ -472,7 +673,7 @@ ALTER TABLE ONLY public.food_feedbacks
 
 
 --
--- Name: food_ratings food_ratings_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: food_ratings food_ratings_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.food_ratings
@@ -480,7 +681,7 @@ ALTER TABLE ONLY public.food_ratings
 
 
 --
--- Name: food_ratings food_ratings_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: food_ratings food_ratings_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.food_ratings
@@ -488,7 +689,39 @@ ALTER TABLE ONLY public.food_ratings
 
 
 --
--- Name: mbg_menu_items mbg_menu_items_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: food_safety_incidents food_safety_incidents_reported_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.food_safety_incidents
+    ADD CONSTRAINT food_safety_incidents_reported_by_fkey FOREIGN KEY (reported_by) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: food_safety_incidents food_safety_incidents_school_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.food_safety_incidents
+    ADD CONSTRAINT food_safety_incidents_school_id_fkey FOREIGN KEY (school_id) REFERENCES public.schools(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- Name: food_safety_incidents food_safety_incidents_sppg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.food_safety_incidents
+    ADD CONSTRAINT food_safety_incidents_sppg_id_fkey FOREIGN KEY (sppg_id) REFERENCES public.sppgs(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: foods foods_sppg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.foods
+    ADD CONSTRAINT foods_sppg_id_fkey FOREIGN KEY (sppg_id) REFERENCES public.sppgs(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: mbg_menu_items mbg_menu_items_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.mbg_menu_items
@@ -496,7 +729,7 @@ ALTER TABLE ONLY public.mbg_menu_items
 
 
 --
--- Name: mbg_menu_items mbg_menu_items_menu_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: mbg_menu_items mbg_menu_items_menu_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.mbg_menu_items
@@ -504,7 +737,7 @@ ALTER TABLE ONLY public.mbg_menu_items
 
 
 --
--- Name: mbg_menus mbg_menus_school_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: mbg_menus mbg_menus_school_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.mbg_menus
@@ -512,7 +745,7 @@ ALTER TABLE ONLY public.mbg_menus
 
 
 --
--- Name: menu_requests menu_requests_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: menu_requests menu_requests_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.menu_requests
@@ -520,7 +753,15 @@ ALTER TABLE ONLY public.menu_requests
 
 
 --
--- Name: nutrition nutrition_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: nutrition nutrition_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.nutrition
@@ -528,31 +769,31 @@ ALTER TABLE ONLY public.nutrition
 
 
 --
--- Name: predictions predictions_food_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: procurements procurements_sppg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
-ALTER TABLE ONLY public.predictions
-    ADD CONSTRAINT predictions_food_id_fkey FOREIGN KEY (food_id) REFERENCES public.foods(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: predictions predictions_scan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.predictions
-    ADD CONSTRAINT predictions_scan_id_fkey FOREIGN KEY (scan_id) REFERENCES public.scan_history(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+ALTER TABLE ONLY public.procurements
+    ADD CONSTRAINT procurements_sppg_id_fkey FOREIGN KEY (sppg_id) REFERENCES public.sppgs(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
--- Name: scan_history scan_history_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: production_batches production_batches_sppg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
-ALTER TABLE ONLY public.scan_history
-    ADD CONSTRAINT scan_history_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+ALTER TABLE ONLY public.production_batches
+    ADD CONSTRAINT production_batches_sppg_id_fkey FOREIGN KEY (sppg_id) REFERENCES public.sppgs(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
--- Name: users users_school_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: schools schools_sppg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.schools
+    ADD CONSTRAINT schools_sppg_id_fkey FOREIGN KEY (sppg_id) REFERENCES public.sppgs(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- Name: users users_school_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.users
@@ -560,8 +801,16 @@ ALTER TABLE ONLY public.users
 
 
 --
+-- Name: users users_sppg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_sppg_id_fkey FOREIGN KEY (sppg_id) REFERENCES public.sppgs(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
-\unrestrict cDdLyT2BrDNZtLB4BRlepQn4uG71xIid7c5cynLBEPAC6dSPgZBU8dQ8GPiHaab
+\unrestrict uc2No4AgjBnSF3XJGqze9KaTX1U5Mf6jyOdDvsSfv5dkwK15pOedCCxBljyYoQP
 

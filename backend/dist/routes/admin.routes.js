@@ -10,9 +10,5 @@ const dashboard = new admin_dashboard_controller_1.AdminDashboardController();
 router.use(auth_middleware_1.authMiddleware, admin_middleware_1.adminMiddleware);
 // GET /admin/dashboard — Ringkasan dashboard
 router.get('/dashboard', dashboard.overview);
-// GET /admin/nutrition-reports — Laporan hasil scan gizi
-router.get('/nutrition-reports', dashboard.nutritionReports);
-// GET /admin/nutrition-reports/export — Ekspor CSV
-router.get('/nutrition-reports/export', dashboard.exportNutritionCsv);
 exports.default = router;
 //# sourceMappingURL=admin.routes.js.map

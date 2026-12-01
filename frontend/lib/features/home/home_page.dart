@@ -1,15 +1,13 @@
-// Halaman Beranda (Home): ringkasan gizi harian pengguna, pintasan fitur utama, menu MBG hari ini, panduan nutrisi, dan riwayat scan terakhir.
+// Halaman Beranda (Home): ringkasan gizi menu MBG hari ini dari admin, pintasan fitur utama, menu MBG hari ini, dan panduan nutrisi.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/utils/formatters.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/history_provider.dart';
 import '../../providers/menu_provider.dart';
-import '../../data/models/daily_nutrition_model.dart';
+import '../../data/models/mbg_menu_model.dart';
 import '../../data/models/user_model.dart';
 import '../../shared/widgets/user_avatar.dart';
 
@@ -24,15 +22,14 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    // Memuat data riwayat scan dan menu mingguan begitu frame pertama selesai dirender.
+    // Memuat data menu mingguan begitu frame pertama selesai dirender.
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
   }
 
-  // Mengambil riwayat scan gizi dan menu MBG mingguan dari backend.
+  // Mengambil menu MBG mingguan dari backend.
   Future<void> _loadData() async {
     final auth = context.read<AuthProvider>();
     if (auth.user != null) {
-      context.read<HistoryProvider>().loadHistory(auth.user!.id);
       context.read<MenuProvider>().loadWeeklyMenu();
     }
   }
@@ -48,18 +45,15 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    // context.watch: berlangganan data auth, history, dan menu sehingga tampilan otomatis diperbarui saat data berubah.
+    // context.watch: berlangganan data auth dan menu sehingga tampilan otomatis diperbarui saat data berubah.
     final auth = context.watch<AuthProvider>();
-    final history = context.watch<HistoryProvider>();
     final menu = context.watch<MenuProvider>();
-    final today = history.dailyNutrition.isNotEmpty
-        ? history.dailyNutrition.first
-        : null;
+    final todayMenu = menu.todayMenu;
 
     // Scaffold: kerangka layar beranda dengan warna latar belakang abu-abu terang standar aplikasi.
     return Scaffold(
       backgroundColor: AppColors.background,
-      // RefreshIndicator: fitur tarik ke bawah (pull-to-refresh) untuk menyegarkan data gizi dan menu.
+      // RefreshIndicator: fitur tarik ke bawah (pull-to-refresh) untuk menyegarkan data menu.
       body: RefreshIndicator(
         onRefresh: _loadData,
         color: AppColors.primary,
@@ -77,11 +71,11 @@ class _HomePageState extends State<HomePage> {
               // SliverList: menampilkan komponen-komponen beranda secara berurutan vertikal.
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  // Kartu progres pencapaian kalori, protein, karbohidrat, dan lemak hari ini.
-                  _buildNutritionSummary(today),
+                  // Kartu ringkasan gizi menu MBG hari ini yang disiapkan oleh admin SPPG.
+                  _buildNutritionSummary(todayMenu),
                   const SizedBox(height: 20),
 
-                  // Bagian kisi tombol pintasan ke fitur-fitur penting (Scan, Riwayat, Menu, Statistik).
+                  // Bagian kisi tombol pintasan ke fitur-fitur penting (Menu MBG, Notifikasi, Laporan, Profil).
                   _buildSectionTitle('Fitur Utama'),
                   const SizedBox(height: 12),
                   _buildQuickActions(context),
@@ -102,12 +96,6 @@ class _HomePageState extends State<HomePage> {
                   ),
                   const SizedBox(height: 12),
                   _buildNutritionGuide(),
-                  const SizedBox(height: 20),
-
-                  // Daftar 2 rekaman makanan terakhir yang dipindai pengguna.
-                  _buildSectionTitle('Scan Terakhir'),
-                  const SizedBox(height: 12),
-                  _buildRecentScans(history),
                   const SizedBox(height: 24),
                 ]),
               ),
@@ -196,8 +184,32 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Kartu indikator ringkasan asupan 4 nutrisi makro hari ini (Kalori, Protein, Karbohidrat, Lemak).
-  Widget _buildNutritionSummary(DailyNutritionModel? today) {
+  // Kartu indikator ringkasan asupan 4 nutrisi makro menu MBG hari ini dari admin (Kalori, Protein, Karbohidrat, Lemak).
+  Widget _buildNutritionSummary(MbgMenuModel? todayMenu) {
+    double totalCalories = 0;
+    double totalProtein = 0;
+    double totalCarbs = 0;
+    double totalFat = 0;
+
+    if (todayMenu != null) {
+      for (final item in todayMenu.items) {
+        final nut = item.food.nutrition;
+        final portion = item.portionGram;
+        if (nut != null) {
+          totalCalories += (nut.calories * portion / 100);
+          totalProtein += (nut.protein * portion / 100);
+          totalCarbs += (nut.carbs * portion / 100);
+          totalFat += (nut.fat * portion / 100);
+        }
+      }
+    }
+
+    // Target satu kali makan MBG (30-35% AKG, referensi standar SMP/SMA: ~700-850 kkal)
+    const targetCalories = 750.0;
+    const targetProtein = 25.0;
+    const targetCarbs = 105.0;
+    const targetFat = 25.0;
+
     return Container(
       margin: const EdgeInsets.only(top: 20),
       padding: const EdgeInsets.all(18),
@@ -219,14 +231,19 @@ class _HomePageState extends State<HomePage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Gizi Hari Ini', style: AppTextStyles.titleMedium),
+              const Text('Gizi Menu MBG Hari Ini', style: AppTextStyles.titleMedium),
               GestureDetector(
-                onTap: () => context.push('/stats'),
-                child: Text('Lihat Detail',
+                onTap: () => context.go('/menu'),
+                child: Text('Lihat Menu',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: AppColors.primary)),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Target 1 kali makan MBG (30-35% AKG)',
+            style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 14),
           // Row indikator lingkaran 4 nutrisi makro utama.
@@ -234,32 +251,32 @@ class _HomePageState extends State<HomePage> {
             children: [
               _MiniNutritionBar(
                 label: 'Kalori',
-                value: today?.totalCalories ?? 0,
-                target: today?.caloriesTarget ?? 2000,
+                value: totalCalories,
+                target: targetCalories,
                 unit: 'kcal',
                 color: AppColors.calories,
               ),
               const SizedBox(width: 12),
               _MiniNutritionBar(
                 label: 'Protein',
-                value: today?.totalProtein ?? 0,
-                target: today?.proteinTarget ?? 60,
+                value: totalProtein,
+                target: targetProtein,
                 unit: 'g',
                 color: AppColors.protein,
               ),
               const SizedBox(width: 12),
               _MiniNutritionBar(
                 label: 'Karbo',
-                value: today?.totalCarbs ?? 0,
-                target: today?.carbsTarget ?? 300,
+                value: totalCarbs,
+                target: targetCarbs,
                 unit: 'g',
                 color: AppColors.carbs,
               ),
               const SizedBox(width: 12),
               _MiniNutritionBar(
                 label: 'Lemak',
-                value: today?.totalFat ?? 0,
-                target: today?.fatTarget ?? 65,
+                value: totalFat,
+                target: targetFat,
                 unit: 'g',
                 color: AppColors.fat,
               ),
@@ -278,14 +295,14 @@ class _HomePageState extends State<HomePage> {
   // Kisi tombol menu cepat (Grid 2 kolom) untuk mengakses fitur utama aplikasi.
   Widget _buildQuickActions(BuildContext context) {
     final actions = [
-      _QuickAction('Scan\nMenu MBG', Icons.qr_code_scanner_rounded,
-        AppColors.primary, () => context.go('/scan')),
-      _QuickAction('Riwayat\nScan', Icons.history_rounded,
-        AppColors.info, () => context.go('/history')),
       _QuickAction('Menu\nMBG', Icons.restaurant_menu_rounded,
-        AppColors.secondary, () => context.go('/menu')),
-      _QuickAction('Statistik\nGizi', Icons.bar_chart_rounded,
-        AppColors.success, () => context.push('/stats')),
+        AppColors.primary, () => context.go('/menu')),
+      _QuickAction('Notifikasi\nDistribusi', Icons.notifications_rounded,
+        AppColors.info, () => context.go('/notifications')),
+      _QuickAction('Laporan &\nMasukan', Icons.bar_chart_rounded,
+        AppColors.secondary, () => context.go('/report')),
+      _QuickAction('Profil\nPengguna', Icons.person_rounded,
+        AppColors.success, () => context.go('/profile')),
     ];
 
     // GridView: menyusun 4 kartu aksi cepat dalam tata letak 2 kolom dengan tinggi tetap agar tidak overflow.
@@ -429,83 +446,6 @@ class _HomePageState extends State<HomePage> {
           return _NutritionGuideCard(guide: guides[index]);
         },
       ),
-    );
-  }
-
-  // Menampilkan cuplikan hasil pemindaian makanan terakhir pengguna.
-  Widget _buildRecentScans(HistoryProvider history) {
-    if (history.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (history.history.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
-        ),
-        child: const Center(
-          child: Text('Belum ada scan. Mulai scan menu MBG!'),
-        ),
-      );
-    }
-
-    final recent = history.history.take(2).toList();
-    return Column(
-      children: recent.map((h) => Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48, height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLighter,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Center(child: Text('🍱', style: TextStyle(fontSize: 24))),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    h.foodNames.take(2).join(', ') +
-                        (h.predictions.length > 2 ? ' +${h.predictions.length - 2}' : ''),
-                    style: AppTextStyles.titleSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    AppFormatters.formatRelativeDate(h.scannedAt),
-                    style: AppTextStyles.caption,
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${h.totalCalories.toStringAsFixed(0)} kcal',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: AppColors.calories),
-                ),
-                Text('${h.predictions.length} makanan',
-                  style: AppTextStyles.caption),
-              ],
-            ),
-          ],
-        ),
-      )).toList(),
     );
   }
 }

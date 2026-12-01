@@ -1,5 +1,7 @@
 // File ini mendefinisikan model entitas makanan (FoodModel) seperti nama, kategori, gambar, dan deskripsi.
 
+import 'nutrition_model.dart';
+
 // FoodModel: representasi data bahan atau hidangan makanan yang terdaftar dalam database sistem MBG.
 class FoodModel {
   final String id;
@@ -8,6 +10,7 @@ class FoodModel {
   final String? imageUrl;
   final String? description;
   final bool isActive;
+  final NutritionModel? nutrition;
 
   const FoodModel({
     required this.id,
@@ -16,6 +19,7 @@ class FoodModel {
     this.imageUrl,
     this.description,
     this.isActive = true,
+    this.nutrition,
   });
 
   // Factory untuk memetakan respons JSON dari server ke dalam objek FoodModel.
@@ -27,6 +31,9 @@ class FoodModel {
       imageUrl: json['image_url'] as String?,
       description: json['description'] as String?,
       isActive: json['is_active'] as bool? ?? true,
+      nutrition: json['nutrition'] != null
+          ? NutritionModel.fromJson(json['nutrition'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -38,6 +45,7 @@ class FoodModel {
     'image_url': imageUrl,
     'description': description,
     'is_active': isActive,
+    'nutrition': nutrition?.toJson(),
   };
 
   // Membuat salinan objek dengan modifikasi nilai tertentu (immutable update).
@@ -48,6 +56,7 @@ class FoodModel {
     String? imageUrl,
     String? description,
     bool? isActive,
+    NutritionModel? nutrition,
   }) {
     return FoodModel(
       id: id ?? this.id,
@@ -56,6 +65,7 @@ class FoodModel {
       imageUrl: imageUrl ?? this.imageUrl,
       description: description ?? this.description,
       isActive: isActive ?? this.isActive,
+      nutrition: nutrition ?? this.nutrition,
     );
   }
 

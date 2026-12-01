@@ -116,14 +116,3 @@ export const validateRegister = [
 export const validateUpdateProfile = [
   ...allergyValidators,
 ];
-
-// Validasi penyimpanan hasil scan: memeriksa total kalori, protein, dan array hasil deteksi makanan beserta confidence score.
-export const validateSaveScan = [
-  body('total_calories').isFloat({ min: 0 }).withMessage('Total kalori tidak valid'),
-  body('total_protein').isFloat({ min: 0 }).withMessage('Total protein tidak valid'),
-  body('predictions').isArray({ min: 1 }).withMessage('Prediksi tidak boleh kosong'),
-  body('predictions.*.food_id').notEmpty().withMessage('Food ID diperlukan'),
-  body('predictions.*.confidence')
-    .isFloat({ min: 0, max: 1 })
-    .withMessage('Confidence harus antara 0-1'),
-];

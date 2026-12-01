@@ -137,12 +137,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       onTap: () => context.push('/settings'),
                     ),
                     _MenuItem(
-                      icon: Icons.bar_chart_rounded,
-                      label: 'Statistik Gizi',
-                      color: AppColors.info,
-                      onTap: () => context.push('/stats'),
-                    ),
-                    _MenuItem(
                       icon: Icons.info_outline_rounded,
                       label: 'Tentang Aplikasi',
                       color: AppColors.secondary,

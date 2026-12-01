@@ -113,33 +113,23 @@ export class SppgService {
       },
     });
 
-    // 2. Hitung jumlah scan per SPPG (via user → scanHistory)
-    const scanCounts = await this.prisma.scanHistory.groupBy({
-      by: ['userId'],
-      _count: { id: true },
+    // 2. Hitung jumlah menu per SPPG (via school → mbgMenu)
+    const menus = await this.prisma.mbgMenu.findMany({
+      select: { school: { select: { sppgId: true } } },
     });
-
-    // Map userId → scanCount
-    const userScanMap = new Map<string, number>();
-    for (const s of scanCounts) {
-      userScanMap.set(s.userId, s._count.id);
+    const sppgMenuMap = new Map<string, number>();
+    for (const m of menus) {
+      const sid = m.school?.sppgId;
+      if (sid) {
+        sppgMenuMap.set(sid, (sppgMenuMap.get(sid) ?? 0) + 1);
+      }
     }
 
-    // 3. Ambil sppgId per userId
+    // 3. Rata-rata rating makanan per SPPG (via user → foodRatings)
     const userSppgMap = await this.prisma.user.findMany({
       where: { sppgId: { not: null } },
       select: { id: true, sppgId: true },
     });
-
-    // Map sppgId → totalScan
-    const sppgScanMap = new Map<string, number>();
-    for (const u of userSppgMap) {
-      if (!u.sppgId) continue;
-      const scans = userScanMap.get(u.id) ?? 0;
-      sppgScanMap.set(u.sppgId, (sppgScanMap.get(u.sppgId) ?? 0) + scans);
-    }
-
-    // 4. Rata-rata rating makanan per SPPG (via user → foodRatings)
     const ratingByUser = await this.prisma.foodRating.groupBy({
       by: ['userId'],
       _avg: { rating: true },
@@ -197,7 +187,7 @@ export class SppgService {
         longitude: sppg.longitude,
         jumlahSekolah: sppg._count.schools,
         jumlahSiswaTerdaftar: sppg._count.users,
-        jumlahScan: sppgScanMap.get(sppg.id) ?? 0,
+        jumlahMenu: sppgMenuMap.get(sppg.id) ?? 0,
         rataRataRating: avgRating ? +avgRating.toFixed(2) : null,
         distribusiKonsumsi: sppgConsumptionMap.get(sppg.id) ?? {},
       };

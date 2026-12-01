@@ -2,6 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service'; // ← BARU
 
+function parseDateUtc(dateStr: string): Date {
+  const [y, m, d] = dateStr.split('T')[0].split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+}
+
 @Injectable()
 export class DistributionService {
   private readonly logger = new Logger(DistributionService.name); // ← BARU
@@ -121,9 +126,9 @@ export class DistributionService {
         take: limit,
         orderBy: { date: 'desc' },
         include: {
-          school: { select: { name: true, level: true, city: true } },
+          school: { select: { id: true, name: true, level: true, city: true } },
           items: {
-            include: { food: { select: { name: true, category: true } } },
+            include: { food: { select: { id: true, name: true, category: true, nutrition: true } } },
           },
         },
       }),
@@ -134,11 +139,19 @@ export class DistributionService {
       id: m.id,
       date: m.date.toISOString().split('T')[0],
       dayName: m.dayName,
+      sasaran: (m as any).sasaran || null,
+      imageUrl: (m as any).imageUrl || null,
+      schoolId: m.schoolId,
       school: m.school,
       foods: m.items.map((i) => ({
         name: i.food.name,
         category: i.food.category,
         portionGram: i.portionGram,
+      })),
+      items: m.items.map((i) => ({
+        foodId: i.foodId,
+        portionGram: i.portionGram,
+        food: i.food,
       })),
     }));
 
@@ -221,7 +234,12 @@ export class DistributionService {
     }
     return this.prisma.food.findMany({
       where,
-      select: { id: true, name: true, category: true },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        nutrition: true,
+      },
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
     });
   }
@@ -230,13 +248,26 @@ export class DistributionService {
   async createSchedule(data: {
     schoolId: string;
     date: string;
-    items: { foodId: string; portionGram: number }[];
+    sasaran?: string;
+    imageUrl?: string;
+    items: {
+      foodId: string;
+      portionGram: number;
+      nutrition?: {
+        calories?: number;
+        protein?: number;
+        carbs?: number;
+        fat?: number;
+        fiber?: number;
+        calcium?: number;
+        iron?: number;
+      };
+    }[];
   }, sppgId?: string) {
     await this.assertSchoolInScope(data.schoolId, sppgId);
-    const dateObj = new Date(data.date);
-    dateObj.setHours(0, 0, 0, 0);
+    const dateObj = parseDateUtc(data.date);
     const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const dayName = days[dateObj.getDay()];
+    const dayName = days[dateObj.getUTCDay()];
 
     // Cek duplikat
     const existing = await this.prisma.mbgMenu.findUnique({
@@ -246,11 +277,51 @@ export class DistributionService {
       throw new Error(`Jadwal untuk sekolah ini pada tanggal ${data.date} sudah ada.`);
     }
 
+    // Simpan / update data gizi makanan jika diisi saat jadwal distribusi
+    if (data.items) {
+      for (const item of data.items) {
+        if (item.foodId && item.nutrition) {
+          try {
+            const nut = item.nutrition;
+            await this.prisma.nutrition.upsert({
+              where: { foodId: item.foodId },
+              create: {
+                foodId: item.foodId,
+                calories: Number(nut.calories || 0),
+                protein: Number(nut.protein || 0),
+                carbs: Number(nut.carbs || 0),
+                fat: Number(nut.fat || 0),
+                fiber: Number(nut.fiber || 0),
+                calcium: Number(nut.calcium || 0),
+                iron: Number(nut.iron || 0),
+                portionGram: Number(item.portionGram || 100),
+                dataSource: 'Input Jadwal Distribusi SPPG',
+              },
+              update: {
+                calories: Number(nut.calories || 0),
+                protein: Number(nut.protein || 0),
+                carbs: Number(nut.carbs || 0),
+                fat: Number(nut.fat || 0),
+                fiber: Number(nut.fiber || 0),
+                calcium: Number(nut.calcium || 0),
+                iron: Number(nut.iron || 0),
+                portionGram: Number(item.portionGram || 100),
+              },
+            });
+          } catch (e) {
+            this.logger.warn(`Gagal upsert gizi untuk foodId ${item.foodId}: ${e}`);
+          }
+        }
+      }
+    }
+
     const created = await this.prisma.mbgMenu.create({
       data: {
         schoolId: data.schoolId,
         date: dateObj,
         dayName,
+        sasaran: data.sasaran || null,
+        imageUrl: data.imageUrl || null,
         items: {
           create: data.items.map((i) => ({ foodId: i.foodId, portionGram: i.portionGram })),
         },
@@ -277,23 +348,76 @@ export class DistributionService {
   async updateSchedule(id: string, data: {
     schoolId?: string;
     date?: string;
-    items?: { foodId: string; portionGram: number }[];
+    sasaran?: string;
+    imageUrl?: string;
+    items?: {
+      foodId: string;
+      portionGram: number;
+      nutrition?: {
+        calories?: number;
+        protein?: number;
+        carbs?: number;
+        fat?: number;
+        fiber?: number;
+        calcium?: number;
+        iron?: number;
+      };
+    }[];
   }, sppgId?: string) {
     const menu = await this.prisma.mbgMenu.findUnique({ where: { id } });
     if (!menu) throw new Error('Jadwal tidak ditemukan.');
     await this.assertSchoolInScope(menu.schoolId, sppgId);
     if (data.schoolId) await this.assertSchoolInScope(data.schoolId, sppgId);
 
+    // Simpan / update data gizi makanan jika diisi saat jadwal distribusi
+    if (data.items) {
+      for (const item of data.items) {
+        if (item.foodId && item.nutrition) {
+          try {
+            const nut = item.nutrition;
+            await this.prisma.nutrition.upsert({
+              where: { foodId: item.foodId },
+              create: {
+                foodId: item.foodId,
+                calories: Number(nut.calories || 0),
+                protein: Number(nut.protein || 0),
+                carbs: Number(nut.carbs || 0),
+                fat: Number(nut.fat || 0),
+                fiber: Number(nut.fiber || 0),
+                calcium: Number(nut.calcium || 0),
+                iron: Number(nut.iron || 0),
+                portionGram: Number(item.portionGram || 100),
+                dataSource: 'Input Jadwal Distribusi SPPG',
+              },
+              update: {
+                calories: Number(nut.calories || 0),
+                protein: Number(nut.protein || 0),
+                carbs: Number(nut.carbs || 0),
+                fat: Number(nut.fat || 0),
+                fiber: Number(nut.fiber || 0),
+                calcium: Number(nut.calcium || 0),
+                iron: Number(nut.iron || 0),
+                portionGram: Number(item.portionGram || 100),
+              },
+            });
+          } catch (e) {
+            this.logger.warn(`Gagal upsert gizi untuk foodId ${item.foodId}: ${e}`);
+          }
+        }
+      }
+    }
+
     const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     const updateData: any = {};
 
     if (data.date) {
-      const dateObj = new Date(data.date);
-      dateObj.setHours(0, 0, 0, 0);
+      const dateObj = parseDateUtc(data.date);
       updateData.date = dateObj;
-      updateData.dayName = days[dateObj.getDay()];
+      updateData.dayName = days[dateObj.getUTCDay()];
     }
     if (data.schoolId) updateData.schoolId = data.schoolId;
+    if (data.sasaran !== undefined) updateData.sasaran = data.sasaran || null;
+    if (data.imageUrl !== undefined) updateData.imageUrl = data.imageUrl;
 
     // Hapus item lama jika ada item baru
     if (data.items && data.items.length > 0) {

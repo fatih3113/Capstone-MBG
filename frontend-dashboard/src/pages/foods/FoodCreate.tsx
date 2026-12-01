@@ -23,8 +23,11 @@ export default function FoodCreate({ categories, onSuccess, onClose }: FoodCreat
     setSaving(true); setError('');
     try {
       const body = {
-        name: form.name, category: form.category, description: form.description || null,
-        isActive: form.isActive, nutrition: form.nutrition,
+        name: form.name,
+        category: form.category,
+        description: form.description || null,
+        isActive: form.isActive,
+        nutrition: isSppgAdmin ? undefined : form.nutrition,
       };
       const res = await foodsApi.create(body as Parameters<typeof foodsApi.create>[0]);
       if (!res.data.success) { setError(res.data.message); setSaving(false); return; }
@@ -50,7 +53,7 @@ export default function FoodCreate({ categories, onSuccess, onClose }: FoodCreat
             </div>
           )}
           {error && <div className="alert alert--error" style={{ marginBottom: '.75rem' }}>{error}</div>}
-          <FoodFormFields form={form} setForm={setForm} categories={categories} />
+          <FoodFormFields form={form} setForm={setForm} categories={categories} hideNutrition={isSppgAdmin} />
         </div>
         <div className="modal__footer">
           <button className="btn btn--ghost" onClick={onClose} disabled={saving}>Batal</button>

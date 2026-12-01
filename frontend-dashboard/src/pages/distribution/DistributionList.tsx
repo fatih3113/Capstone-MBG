@@ -70,6 +70,7 @@ export default function DistributionList({
         <table className="data-table" id="distribution-timeline-table">
           <thead>
             <tr>
+              <th style={{ width: '60px' }}>Foto</th>
               <th>Tanggal</th>
               <th>Hari</th>
               <th>Sekolah</th>
@@ -80,11 +81,29 @@ export default function DistributionList({
           </thead>
           <tbody>
             {timeline.length === 0 ? (
-              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-3)' }}>
+              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-3)' }}>
                 Tidak ada data. Tambah jadwal baru.
               </td></tr>
             ) : timeline.map((rec) => (
               <tr key={rec.id}>
+                <td>
+                  {rec.imageUrl ? (
+                    <img
+                      src={rec.imageUrl}
+                      alt="Menu MBG"
+                      style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--color-border)' }}
+                    />
+                  ) : (
+                    <div style={{
+                      width: 44, height: 44, borderRadius: 6,
+                      background: 'var(--color-bg)', border: '1px solid var(--color-border)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      color: 'var(--color-text-3)', fontSize: 18,
+                    }}>
+                      🍱
+                    </div>
+                  )}
+                </td>
                 <td><strong>{fmtDate(rec.date)}</strong></td>
                 <td>{rec.dayName}</td>
                 <td>{rec.school.name}</td>

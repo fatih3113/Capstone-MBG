@@ -3,14 +3,11 @@
 import '../models/food_model.dart';
 import '../models/nutrition_model.dart';
 import '../models/mbg_menu_model.dart';
-import '../models/scan_history_model.dart';
-import '../models/prediction_model.dart';
 import '../models/user_model.dart';
-import '../models/daily_nutrition_model.dart';
 
 /// Centralized dummy data for offline/mock usage
 /// Replace with actual API calls when backend is ready
-// DummyData: kumpulan data tiruan makanan, gizi, menu mingguan, dan riwayat scan untuk pengujian antarmuka.
+// DummyData: kumpulan data tiruan makanan, gizi, dan menu mingguan untuk pengujian antarmuka.
 class DummyData {
   DummyData._();
 
@@ -120,106 +117,6 @@ class DummyData {
         );
       }).toList(),
     );
-  }
-
-  // ─── SCAN HISTORY ─────────────────────────────────────────────────
-  // Menyediakan daftar riwayat pemindaian contoh untuk simulasi UI.
-  static List<ScanHistoryModel> getScanHistory(String userId) {
-    final now = DateTime.now();
-    return [
-      ScanHistoryModel(
-        id: 'sh1',
-        userId: userId,
-        scannedAt: now.subtract(const Duration(hours: 2)),
-        totalCalories: 520,
-        totalProtein: 25,
-        totalCarbs: 70,
-        totalFat: 15,
-        totalFiber: 8,
-        predictions: [
-          const PredictionModel(id: 'p1', scanId: 'sh1', foodId: 'f1',
-            foodName: 'Nasi Putih', confidence: 0.96, portionEstimateGram: 200,
-            calories: 260, protein: 5.4, carbs: 56.4, fat: 0.6),
-          const PredictionModel(id: 'p2', scanId: 'sh1', foodId: 'f2',
-            foodName: 'Ayam Goreng', confidence: 0.91, portionEstimateGram: 100,
-            calories: 260, protein: 27.0, carbs: 2.5, fat: 16.0),
-          const PredictionModel(id: 'p3', scanId: 'sh1', foodId: 'f7',
-            foodName: 'Sayur Bayam', confidence: 0.88, portionEstimateGram: 75,
-            calories: 17.3, protein: 2.2, carbs: 2.7, fat: 0.3),
-          const PredictionModel(id: 'p4', scanId: 'sh1', foodId: 'f9',
-            foodName: 'Pisang', confidence: 0.94, portionEstimateGram: 100,
-            calories: 89, protein: 1.1, carbs: 22.8, fat: 0.3),
-        ],
-      ),
-      ScanHistoryModel(
-        id: 'sh2',
-        userId: userId,
-        scannedAt: now.subtract(const Duration(days: 1, hours: 5)),
-        totalCalories: 480,
-        totalProtein: 22,
-        totalCarbs: 65,
-        totalFat: 14,
-        totalFiber: 6,
-        predictions: [
-          const PredictionModel(id: 'p5', scanId: 'sh2', foodId: 'f1',
-            foodName: 'Nasi Putih', confidence: 0.95, portionEstimateGram: 200,
-            calories: 260, protein: 5.4, carbs: 56.4, fat: 0.6),
-          const PredictionModel(id: 'p6', scanId: 'sh2', foodId: 'f3',
-            foodName: 'Telur Rebus', confidence: 0.89, portionEstimateGram: 55,
-            calories: 85, protein: 7.2, carbs: 0.6, fat: 6.1),
-          const PredictionModel(id: 'p7', scanId: 'sh2', foodId: 'f8',
-            foodName: 'Sayur Wortel', confidence: 0.82, portionEstimateGram: 75,
-            calories: 30.8, protein: 0.7, carbs: 7.2, fat: 0.15),
-        ],
-      ),
-      ScanHistoryModel(
-        id: 'sh3',
-        userId: userId,
-        scannedAt: now.subtract(const Duration(days: 2, hours: 3)),
-        totalCalories: 550,
-        totalProtein: 28,
-        totalCarbs: 75,
-        totalFat: 18,
-        totalFiber: 9,
-        predictions: [
-          const PredictionModel(id: 'p8', scanId: 'sh3', foodId: 'f1',
-            foodName: 'Nasi Putih', confidence: 0.97, portionEstimateGram: 200,
-            calories: 260, protein: 5.4, carbs: 56.4, fat: 0.6),
-          const PredictionModel(id: 'p9', scanId: 'sh3', foodId: 'f4',
-            foodName: 'Ikan Goreng', confidence: 0.85, portionEstimateGram: 100,
-            calories: 200, protein: 24.0, carbs: 0.5, fat: 11.5),
-          const PredictionModel(id: 'p10', scanId: 'sh3', foodId: 'f15',
-            foodName: 'Semangka', confidence: 0.92, portionEstimateGram: 200,
-            calories: 60, protein: 1.2, carbs: 15.2, fat: 0.4),
-        ],
-      ),
-    ];
-  }
-
-  // ─── DAILY NUTRITION ──────────────────────────────────────────────
-  // Membangun data konsumsi gizi harian 7 hari terakhir untuk grafik statistik.
-  static List<DailyNutritionModel> getDailyNutrition(String userId) {
-    final now = DateTime.now();
-    return List.generate(7, (i) {
-      final date = now.subtract(Duration(days: i));
-      final rand = 0.7 + (i % 3) * 0.15;
-      return DailyNutritionModel(
-        id: 'dn$i',
-        userId: userId,
-        date: date,
-        totalCalories: 2000 * rand,
-        totalProtein: 60 * rand,
-        totalCarbs: 300 * rand,
-        totalFat: 65 * rand,
-        totalFiber: 25 * rand,
-        totalScans: i == 0 ? 1 : (i < 3 ? 2 : 3),
-        caloriesTarget: 2000,
-        proteinTarget: 60,
-        carbsTarget: 300,
-        fatTarget: 65,
-        fiberTarget: 25,
-      );
-    });
   }
 
   // ─── DEMO USER ────────────────────────────────────────────────────

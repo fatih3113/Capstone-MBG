@@ -86,8 +86,6 @@ model User {
 
   school              School?              @relation(fields: [schoolId], references: [id])
   sppg                Sppg?                @relation(fields: [sppgId], references: [id])
-  scanHistories       ScanHistory[]
-  dailyNutrition      DailyNutrition[]
   menuRequests        MenuRequest[]
   foodRatings         FoodRating[]
   foodFeedbacks       FoodFeedback[]
@@ -146,7 +144,6 @@ model Food {
 
   nutrition   Nutrition?
   menuItems   MbgMenuItem[]
-  predictions Prediction[]
   foodRatings FoodRating[]
   feedbacks   FoodFeedback[]
   sppg        Sppg?   @relation(fields: [sppgId], references: [id], onDelete: Cascade)
@@ -183,6 +180,8 @@ model Nutrition {
 model MbgMenu {
   id         String   @id @default(uuid())
   schoolId   String   @map("school_id")
+  sasaran    String?  @map("sasaran")
+  imageUrl   String?  @map("image_url")
   date       DateTime @db.Date
   dayName    String   @map("day_name")
 
@@ -203,72 +202,6 @@ model MbgMenuItem {
   food        Food    @relation(fields: [foodId], references: [id])
 
   @@map("mbg_menu_items")
-}
-
-// ─── SCAN HISTORY ─────────────────────────────────────────────────────
-model ScanHistory {
-  id            String   @id @default(uuid())
-  userId        String   @map("user_id")
-  imageUrl      String?  @map("image_url")
-  scannedAt     DateTime @default(now()) @map("scanned_at")
-  totalCalories Float    @default(0) @map("total_calories")
-  totalProtein  Float    @default(0) @map("total_protein")
-  totalCarbs    Float    @default(0) @map("total_carbs")
-  totalFat      Float    @default(0) @map("total_fat")
-  totalFiber    Float    @default(0) @map("total_fiber")
-  status        String   @default("success") // success | failed | processing
-  akgTarget     String?  @map("akg_target") // sasaran AKG MBG yang dipilih user
-
-  // Data Sensorik — indikator penerimaan makanan (bukan kandungan gizi)
-  // { taste, salt_level, sweet_level, texture, aroma }
-  sensoryData     Json?  @map("sensory_data")
-
-  // Data Konsumsi — { portion_size, leftover_amount, is_finished }
-  consumptionData Json?  @map("consumption_data")
-
-  user          User         @relation(fields: [userId], references: [id])
-  predictions   Prediction[]
-
-  @@map("scan_history")
-}
-
-// ─── PREDICTIONS ──────────────────────────────────────────────────────
-model Prediction {
-  id                  String  @id @default(uuid())
-  scanId              String  @map("scan_id")
-  foodId              String  @map("food_id")
-  confidence          Float
-  portionEstimateGram Float   @default(100) @map("portion_estimate_gram")
-  weightInputGram     Float?  @map("weight_input_gram") // berat yang diinput user (opsional)
-  calories            Float?
-  protein             Float?
-  carbs               Float?
-  fat                 Float?
-
-  scan                ScanHistory @relation(fields: [scanId], references: [id])
-  food                Food        @relation(fields: [foodId], references: [id])
-
-  @@map("predictions")
-}
-
-// ─── DAILY NUTRITION ──────────────────────────────────────────────────
-model DailyNutrition {
-  id             String   @id @default(uuid())
-  userId         String   @map("user_id")
-  date           DateTime @db.Date
-  totalCalories  Float    @default(0) @map("total_calories")
-  totalProtein   Float    @default(0) @map("total_protein")
-  totalCarbs     Float    @default(0) @map("total_carbs")
-  totalFat       Float    @default(0) @map("total_fat")
-  totalFiber     Float    @default(0) @map("total_fiber")
-  totalScans     Int      @default(0) @map("total_scans")
-  caloriesTarget Float    @default(2000) @map("calories_target")
-  proteinTarget  Float    @default(60)   @map("protein_target")
-
-  user           User     @relation(fields: [userId], references: [id])
-
-  @@unique([userId, date])
-  @@map("daily_nutrition")
 }
 
 // ─── MENU REQUESTS (Permintaan Menu) ──────────────────────────────────

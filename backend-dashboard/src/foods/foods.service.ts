@@ -196,7 +196,7 @@ export class FoodsService {
   async delete(id: string, user: AuthUser) {
     const food = await this.prisma.food.findUnique({
       where: { id },
-      include: { predictions: true, menuItems: true },
+      include: { menuItems: true },
     });
     if (!food) throw new NotFoundException('Makanan tidak ditemukan.');
 
@@ -205,8 +205,8 @@ export class FoodsService {
       throw new ForbiddenException('Anda hanya dapat menghapus menu makanan milik SPPG Anda sendiri.');
     }
 
-    if (food.predictions.length > 0 || food.menuItems.length > 0) {
-      throw new BadRequestException('Makanan tidak bisa dihapus karena sudah digunakan di jadwal distribusi atau riwayat scan. Silakan nonaktifkan saja.');
+    if (food.menuItems.length > 0) {
+      throw new BadRequestException('Makanan tidak bisa dihapus karena sudah digunakan di jadwal distribusi. Silakan nonaktifkan saja.');
     }
 
     await this.prisma.nutrition.deleteMany({ where: { foodId: id } });

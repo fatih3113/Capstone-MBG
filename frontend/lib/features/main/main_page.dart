@@ -21,11 +21,10 @@ class MainPage extends StatelessWidget {
         activeIcon: Icons.home_rounded,
         path: '/home'),
     _NavItem(
-        label: 'Scan',
-        icon: Icons.qr_code_scanner_outlined,
-        activeIcon: Icons.qr_code_scanner_rounded,
-        path: '/scan'),
-    // Tab Menu diganti Notifikasi
+        label: 'Menu',
+        icon: Icons.restaurant_menu_outlined,
+        activeIcon: Icons.restaurant_menu_rounded,
+        path: '/menu'),
     _NavItem(
         label: 'Notif',
         icon: Icons.notifications_outlined,
@@ -83,45 +82,9 @@ class MainPage extends StatelessWidget {
                     if (!location.startsWith(item.path)) context.go(item.path);
                   }
 
-                  // Tombol Scan di posisi tengah (index 1) diberi desain khusus gradasi agar menonjol sebagai fitur utama.
-                  if (i == 1) {
-                    return GestureDetector(
-                      onTap: onTap,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 10),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: AppColors.primaryGradient,
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.4),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(item.activeIcon,
-                                color: Colors.white, size: 20),
-                            const SizedBox(width: 6),
-                            Text('Scan',
-                                style: AppTextStyles.labelSmall
-                                    .copyWith(color: Colors.white)),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
                   final isNotifTab = item.path == '/notifications';
 
-                  // Tombol tab biasa: menampilkan transisi warna latar saat dipilih dan badge notifikasi pada tab notif.
+                  // Tombol tab: menampilkan transisi warna latar saat dipilih dan badge notifikasi pada tab notif.
                   return GestureDetector(
                     onTap: onTap,
                     child: AnimatedContainer(

@@ -64,13 +64,11 @@ model User {
   allergy_other     String?
   allergy_filled    Boolean              @default(false)
   accountStatus     String               @default("ACTIVE") @map("account_status")
-  dailyNutritions   DailyNutrition[]
   foodFeedbacks     FoodFeedback[]
   foodRatings       FoodRating[]
   reportedIncidents FoodSafetyIncident[] @relation("IncidentReporter")
   menuRequests      MenuRequest[]
   notifications     Notification[]
-  scanHistories     ScanHistory[]
   school            School?              @relation(fields: [schoolId], references: [id])
   sppg              Sppg?                @relation(fields: [sppgId], references: [id])
 
@@ -123,7 +121,6 @@ model Food {
   foodRatings FoodRating[]
   menuItems   MbgMenuItem[]
   nutrition   Nutrition?
-  predictions Prediction[]
   sppg        Sppg?          @relation(fields: [sppgId], references: [id], onDelete: Cascade)
 
   @@index([sppgId])
@@ -153,12 +150,14 @@ model Nutrition {
 }
 
 model MbgMenu {
-  id       String        @id @default(uuid())
-  schoolId String        @map("school_id")
-  date     DateTime      @db.Date
-  dayName  String        @map("day_name")
-  items    MbgMenuItem[]
-  school   School        @relation(fields: [schoolId], references: [id])
+  id        String        @id @default(uuid())
+  schoolId  String        @map("school_id")
+  sasaran   String?       @map("sasaran")
+  imageUrl  String?       @map("image_url")
+  date      DateTime      @db.Date
+  dayName   String        @map("day_name")
+  items     MbgMenuItem[]
+  school    School        @relation(fields: [schoolId], references: [id])
 
   @@unique([schoolId, date])
   @@map("mbg_menus")
@@ -173,61 +172,6 @@ model MbgMenuItem {
   menu        MbgMenu @relation(fields: [menuId], references: [id])
 
   @@map("mbg_menu_items")
-}
-
-model ScanHistory {
-  id              String       @id @default(uuid())
-  userId          String       @map("user_id")
-  imageUrl        String?      @map("image_url")
-  scannedAt       DateTime     @default(now()) @map("scanned_at")
-  totalCalories   Float        @default(0) @map("total_calories")
-  totalProtein    Float        @default(0) @map("total_protein")
-  totalCarbs      Float        @default(0) @map("total_carbs")
-  totalFat        Float        @default(0) @map("total_fat")
-  totalFiber      Float        @default(0) @map("total_fiber")
-  status          String       @default("success")
-  akgTarget       String?      @map("akg_target")
-  sensoryData     Json?        @map("sensory_data")
-  consumptionData Json?        @map("consumption_data")
-  predictions     Prediction[]
-  user            User         @relation(fields: [userId], references: [id])
-
-  @@map("scan_history")
-}
-
-model Prediction {
-  id                  String      @id @default(uuid())
-  scanId              String      @map("scan_id")
-  foodId              String      @map("food_id")
-  confidence          Float
-  portionEstimateGram Float       @default(100) @map("portion_estimate_gram")
-  weightInputGram     Float?      @map("weight_input_gram")
-  calories            Float?
-  protein             Float?
-  carbs               Float?
-  fat                 Float?
-  food                Food        @relation(fields: [foodId], references: [id])
-  scan                ScanHistory @relation(fields: [scanId], references: [id])
-
-  @@map("predictions")
-}
-
-model DailyNutrition {
-  id              String   @id @default(uuid())
-  userId          String   @map("user_id")
-  date            DateTime @db.Date
-  totalCalories   Float    @default(0) @map("total_calories")
-  totalProtein    Float    @default(0) @map("total_protein")
-  totalCarbs      Float    @default(0) @map("total_carbs")
-  totalFat        Float    @default(0) @map("total_fat")
-  totalFiber      Float    @default(0) @map("total_fiber")
-  totalScans      Int      @default(0) @map("total_scans")
-  calories_target Float    @default(2000)
-  protein_target  Float    @default(60)
-  user            User     @relation(fields: [userId], references: [id])
-
-  @@unique([userId, date])
-  @@map("daily_nutrition")
 }
 
 model MenuRequest {

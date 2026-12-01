@@ -5,7 +5,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/utils/image_utils.dart';
 import '../../providers/auth_provider.dart';
 
 class ProfilePhotoHelper {
@@ -85,11 +84,10 @@ class ProfilePhotoHelper {
       onLoadingChanged?.call(true);
 
       final originalFile = File(picked.path);
-      final compressed = await ImageUtils.compressImage(originalFile) ?? originalFile;
 
       if (!context.mounted) return;
       final auth = context.read<AuthProvider>();
-      final error = await auth.uploadProfilePhoto(compressed);
+      final error = await auth.uploadProfilePhoto(originalFile);
 
       if (!context.mounted) return;
       onLoadingChanged?.call(false);
