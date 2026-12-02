@@ -231,7 +231,6 @@ export default function SppgVerificationPage() {
               <dt>Penanggung jawab</dt><dd>{detail.sppg?.penanggungjawab ?? '—'}</dd>
               <dt>Kontak</dt><dd>{detail.sppg?.kontak ?? '—'}</dd>
               <dt>Kapasitas porsi / hari</dt><dd>{detail.sppg?.kapasitasPorsi ?? '—'}</dd>
-              <dt>Wilayah 3T</dt><dd>{detail.sppg?.is3t ? 'Ya' : 'Tidak'}</dd>
               <dt>Status</dt>
               <dd><span className={`badge ${BADGE[detail.accountStatus].cls}`}>{BADGE[detail.accountStatus].label}</span></dd>
             </dl>

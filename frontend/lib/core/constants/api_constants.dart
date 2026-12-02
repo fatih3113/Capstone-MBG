@@ -17,7 +17,7 @@ class ApiConstants {
   // baseUrl: getter alamat server utama backend, disesuaikan untuk pengujian lokal.
   static String get baseUrl {
     // Dengan ADB reverse, semua platform pakai localhost
-    // return 'http://192.168.56.101:$_port';
+    // return 'http://192.168.56.101:$_port'; // For VPS
     return 'http://localhost:$_port';
   }
 

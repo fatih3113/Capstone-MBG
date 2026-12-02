@@ -10,14 +10,14 @@ interface FormState {
   name: string; email: string; password: string; confirmPassword: string;
   sppgNama: string; provinsi: string; kabupatenKota: string; kecamatan: string;
   kelurahanDesa: string; alamat: string; penanggungJawab: string; kontak: string;
-  kapasitasPorsi: string; is3t: boolean;
+  kapasitasPorsi: string;
 }
 
 const INITIAL: FormState = {
   name: '', email: '', password: '', confirmPassword: '',
   sppgNama: '', provinsi: '', kabupatenKota: '', kecamatan: '',
   kelurahanDesa: '', alamat: '', penanggungJawab: '', kontak: '',
-  kapasitasPorsi: '', is3t: false,
+  kapasitasPorsi: '',
 };
 
 /** Validasi sisi klien (backend tetap memvalidasi ulang). Mengembalikan pesan error atau ''. */
@@ -69,7 +69,6 @@ export default function RegisterPage() {
       kelurahanDesa: form.kelurahanDesa.trim(),
       penanggungJawab: form.penanggungJawab.trim(),
       kontak: form.kontak.trim(),
-      is3t: form.is3t,
       ...(form.alamat.trim() && { alamat: form.alamat.trim() }),
       ...(form.kapasitasPorsi && { kapasitasPorsi: Number(form.kapasitasPorsi) }),
     };
@@ -194,18 +193,11 @@ export default function RegisterPage() {
                 <input id="reg-kontak" type="tel" className="lv2-input lv2-input--plain" value={form.kontak}
                   onChange={(e) => set('kontak', e.target.value)} placeholder="08xxxxxxxxxx" required />
               </div>
-              <div className="lv2-field">
+              <div className="lv2-field reg-full">
                 <label htmlFor="reg-kapasitas" className="lv2-label">Kapasitas Porsi / Hari (opsional)</label>
                 <input id="reg-kapasitas" inputMode="numeric" className="lv2-input lv2-input--plain"
                   value={form.kapasitasPorsi}
                   onChange={(e) => set('kapasitasPorsi', e.target.value.replace(/\D/g, ''))} />
-              </div>
-              <div className="lv2-field" style={{ justifyContent: 'flex-end' }}>
-                <label className="reg-check" htmlFor="reg-3t">
-                  <input id="reg-3t" type="checkbox" checked={form.is3t}
-                    onChange={(e) => set('is3t', e.target.checked)} />
-                  Wilayah 3T (Terdepan, Terluar, Tertinggal)
-                </label>
               </div>
             </div>
 

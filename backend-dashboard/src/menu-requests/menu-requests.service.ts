@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
 
@@ -68,10 +68,16 @@ export class MenuRequestsService {
     }));
   }
 
-  async updateStatus(id: string, dto: UpdateStatusDto) {
-    const existing = await this.prisma.menuRequest.findUnique({ where: { id } });
+  async updateStatus(id: string, dto: UpdateStatusDto, sppgId?: string) {
+    const existing = await this.prisma.menuRequest.findUnique({
+      where: { id },
+      include: { user: { select: { sppgId: true } } },
+    });
     if (!existing) {
       throw new NotFoundException(`Usulan menu dengan id '${id}' tidak ditemukan`);
+    }
+    if (sppgId && existing.user?.sppgId !== sppgId) {
+      throw new ForbiddenException('Usulan menu ini bukan berasal dari wilayah SPPG Anda.');
     }
 
     return this.prisma.menuRequest.update({

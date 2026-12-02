@@ -8,8 +8,7 @@ import { UpdateStatusDto } from './dto/update-status.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminRoleGuard } from '../auth/guards/admin-role.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { AuthUser, sppgScope, ROLE_SUPER_ADMIN } from '../auth/roles';
-import { Roles } from '../auth/decorators/roles.decorator';
+import { AuthUser, sppgScope } from '../auth/roles';
 
 @Controller('menu-requests')
 @UseGuards(JwtAuthGuard, AdminRoleGuard)
@@ -56,14 +55,14 @@ export class MenuRequestsController {
     res.status(HttpStatus.OK).send('\uFEFF' + csv); // BOM for Excel
   }
 
-  /** PATCH /api/v1/menu-requests/:id/status — hanya Super Admin */
+  /** PATCH /api/v1/menu-requests/:id/status — Super Admin & Admin SPPG (sesuai wilayah) */
   @Patch(':id/status')
-  @Roles(ROLE_SUPER_ADMIN)
   async updateStatus(
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateStatusDto,
   ) {
-    const data = await this.service.updateStatus(id, dto);
+    const data = await this.service.updateStatus(id, dto, sppgScope(user));
     return { success: true, message: 'Status usulan berhasil diperbarui', data };
   }
 }
