@@ -8,20 +8,47 @@ class MenuRequestController {
     constructor() {
         /**
          * POST /reports/menu-requests
-         * Siswa mengusulkan menu baru
+         * Siswa mengusulkan menu baru (maksimal 2 usulan per 7 hari + cegah duplikat aktif)
          */
         this.create = async (req, res, next) => {
             try {
-                const { menuName, reason } = req.body;
-                if (!menuName?.trim()) {
+                const rawMenuName = typeof req.body?.menuName === 'string' ? req.body.menuName : '';
+                const cleanName = rawMenuName.trim().replace(/\s+/g, ' ');
+                const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : null;
+                if (!cleanName) {
                     res.status(400).json(api_response_1.ApiResponse.error('Nama menu wajib diisi', 400));
+                    return;
+                }
+                // 1. Cek duplikat menu yang masih aktif / sedang diproses oleh siswa yang sama
+                const recentRequests = await prisma.menuRequest.findMany({
+                    where: { userId: req.userId },
+                    orderBy: { submittedAt: 'desc' },
+                    take: 20,
+                });
+                const normalizedInput = cleanName.toLowerCase();
+                const hasActiveDuplicate = recentRequests.some((r) => r.menuName.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedInput &&
+                    r.status !== 'rejected');
+                if (hasActiveDuplicate) {
+                    res.status(400).json(api_response_1.ApiResponse.error(`Kamu sudah mengusulkan "${cleanName}" dan masih dalam proses/tercatat.`, 400));
+                    return;
+                }
+                // 2. Cek batas kuota mingguan (maksimal 2 usulan dalam 7 hari terakhir)
+                const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+                const weeklyCount = await prisma.menuRequest.count({
+                    where: {
+                        userId: req.userId,
+                        submittedAt: { gte: sevenDaysAgo },
+                    },
+                });
+                if (weeklyCount >= 2) {
+                    res.status(429).json(api_response_1.ApiResponse.error('Kuota usulan minggu ini habis (maksimal 2 usulan per minggu). Coba lagi minggu depan.', 429));
                     return;
                 }
                 const record = await prisma.menuRequest.create({
                     data: {
                         userId: req.userId,
-                        menuName: menuName.trim(),
-                        reason: reason?.trim() ?? null,
+                        menuName: cleanName,
+                        reason: reason || null,
                         status: 'received',
                     },
                 });

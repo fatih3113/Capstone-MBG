@@ -3,7 +3,7 @@ import { JwtRequest } from '../middleware/auth.middleware';
 export declare class MenuRequestController {
     /**
      * POST /reports/menu-requests
-     * Siswa mengusulkan menu baru
+     * Siswa mengusulkan menu baru (maksimal 2 usulan per 7 hari + cegah duplikat aktif)
      */
     create: (req: JwtRequest, res: Response, next: NextFunction) => Promise<void>;
     /**

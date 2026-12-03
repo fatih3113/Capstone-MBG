@@ -60,6 +60,12 @@ export const menuRequestsApi = {
     apiClient.patch<{ success: boolean; data: MenuRequest }>(`/menu-requests/${id}/status`, {
       status, adminNote,
     }),
+
+  bulkUpdateStatus: (menuName: string, status: MenuRequestStatus, adminNote?: string, onlyPending?: boolean) =>
+    apiClient.patch<{ success: boolean; message: string; data: { updatedCount: number; menuName: string } }>(
+      '/menu-requests/bulk-status',
+      { menuName, status, adminNote, onlyPending },
+    ),
 };
 
 // ── Food Ratings ─────────────────────────────────────────────

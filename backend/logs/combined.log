@@ -1468,3 +1468,5 @@ Please make sure your database server is running at `localhost:5432`.
 2026-11-30 14:02:30 [info]: User logged in: tih@gmail.com
 2026-11-30 14:25:45 [info]: 🚀 MBG Nutrition API running on port 3000
 2026-11-30 14:25:45 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-02 11:33:13 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-02 11:33:13 [info]: 📖 API docs: http://localhost:3000/health

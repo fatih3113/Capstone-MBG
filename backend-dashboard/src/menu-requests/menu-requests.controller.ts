@@ -5,6 +5,7 @@ import {
 import { Response } from 'express';
 import { MenuRequestsService } from './menu-requests.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { BulkUpdateStatusDto } from './dto/bulk-update-status.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminRoleGuard } from '../auth/guards/admin-role.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -53,6 +54,20 @@ export class MenuRequestsController {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="menu_requests.csv"');
     res.status(HttpStatus.OK).send('\uFEFF' + csv); // BOM for Excel
+  }
+
+  /** PATCH /api/v1/menu-requests/bulk-status — update status massal per nama menu */
+  @Patch('bulk-status')
+  async bulkUpdateStatus(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkUpdateStatusDto,
+  ) {
+    const data = await this.service.bulkUpdateStatus(dto, sppgScope(user));
+    return {
+      success: true,
+      message: `${data.updatedCount} usulan untuk "${data.menuName}" berhasil diperbarui`,
+      data,
+    };
   }
 
   /** PATCH /api/v1/menu-requests/:id/status — Super Admin & Admin SPPG (sesuai wilayah) */

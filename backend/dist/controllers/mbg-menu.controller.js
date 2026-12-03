@@ -109,7 +109,7 @@ async function enrichMenu(menu) {
         sasaran: targetSasaran,
         totalNutrition: total,
         mlAssessment: ml,
-        sppgName: menu.school?.sppg?.name || 'SPPG Penyedia',
+        sppgName: menu.school?.sppg?.nama || menu.school?.sppg?.name || 'SPPG Penyedia',
     };
 }
 class MbgMenuController {
@@ -120,17 +120,17 @@ class MbgMenuController {
         this.getWeeklyMenu = async (req, res, next) => {
             try {
                 const schoolFilter = await buildSchoolFilter(req);
-                // Hitung awal minggu (Senin)
+                // Hitung awal minggu (Senin) hingga akhir minggu (Minggu)
                 const monday = new Date();
                 monday.setDate(monday.getDate() - (monday.getDay() || 7) + 1);
                 monday.setHours(0, 0, 0, 0);
-                const friday = new Date(monday);
-                friday.setDate(monday.getDate() + 4);
-                friday.setHours(23, 59, 59, 999);
-                const menus = await prisma.mbgMenu.findMany({
+                const sunday = new Date(monday);
+                sunday.setDate(monday.getDate() + 6);
+                sunday.setHours(23, 59, 59, 999);
+                let menus = await prisma.mbgMenu.findMany({
                     where: {
                         ...schoolFilter,
-                        date: { gte: monday, lte: friday },
+                        date: { gte: monday, lte: sunday },
                     },
                     include: {
                         items: {
@@ -144,6 +144,25 @@ class MbgMenuController {
                     },
                     orderBy: { date: 'asc' },
                 });
+                // Fallback: jika minggu ini belum ada jadwal, tampilkan 5 jadwal terbaru untuk sekolah ini
+                if (menus.length === 0) {
+                    menus = await prisma.mbgMenu.findMany({
+                        where: schoolFilter,
+                        include: {
+                            items: {
+                                include: {
+                                    food: { include: { nutrition: true } },
+                                },
+                            },
+                            school: {
+                                include: { sppg: true },
+                            },
+                        },
+                        orderBy: { date: 'desc' },
+                        take: 5,
+                    });
+                    menus.reverse();
+                }
                 const enriched = await Promise.all(menus.map(enrichMenu));
                 res.json(api_response_1.ApiResponse.success(enriched));
             }

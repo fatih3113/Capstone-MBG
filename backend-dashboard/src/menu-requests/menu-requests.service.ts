@@ -1,6 +1,11 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { BulkUpdateStatusDto } from './dto/bulk-update-status.dto';
+
+function normalizeMenuKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
 @Injectable()
 export class MenuRequestsService {
@@ -54,18 +59,109 @@ export class MenuRequestsService {
   }
 
   async grouped(sppgId?: string) {
-    const grouped = await this.prisma.menuRequest.groupBy({
-      by: ['menuName'],
+    const rows = await this.prisma.menuRequest.findMany({
       where: sppgId ? { user: { sppgId } } : undefined,
-      _count: { id: true },
-      orderBy: { _count: { id: 'desc' } },
-      take: 20,
+      select: { menuName: true, status: true },
     });
 
-    return grouped.map((g) => ({
-      menuName: g.menuName,
-      count: g._count.id,
-    }));
+    const buckets = new Map<
+      string,
+      {
+        variants: Map<string, number>;
+        count: number;
+        pendingCount: number;
+        reviewingCount: number;
+        consideredCount: number;
+        approvedCount: number;
+        rejectedCount: number;
+      }
+    >();
+
+    for (const r of rows) {
+      const trimmed = r.menuName.trim().replace(/\s+/g, ' ');
+      const key = trimmed.toLowerCase();
+      if (!key) continue;
+
+      let entry = buckets.get(key);
+      if (!entry) {
+        entry = {
+          variants: new Map(),
+          count: 0,
+          pendingCount: 0,
+          reviewingCount: 0,
+          consideredCount: 0,
+          approvedCount: 0,
+          rejectedCount: 0,
+        };
+        buckets.set(key, entry);
+      }
+
+      entry.count += 1;
+      entry.variants.set(trimmed, (entry.variants.get(trimmed) ?? 0) + 1);
+      if (r.status === 'received') entry.pendingCount += 1;
+      else if (r.status === 'reviewing') entry.reviewingCount += 1;
+      else if (r.status === 'considered') entry.consideredCount += 1;
+      else if (r.status === 'approved') entry.approvedCount += 1;
+      else if (r.status === 'rejected') entry.rejectedCount += 1;
+    }
+
+    return Array.from(buckets.values())
+      .map((b) => {
+        let bestName = '';
+        let bestVotes = -1;
+        for (const [name, votes] of b.variants.entries()) {
+          if (votes > bestVotes) {
+            bestVotes = votes;
+            bestName = name;
+          }
+        }
+        return {
+          menuName: bestName,
+          count: b.count,
+          pendingCount: b.pendingCount,
+          reviewingCount: b.reviewingCount,
+          consideredCount: b.consideredCount,
+          approvedCount: b.approvedCount,
+          rejectedCount: b.rejectedCount,
+        };
+      })
+      .sort((a, b) => b.count - a.count || b.pendingCount - a.pendingCount)
+      .slice(0, 30);
+  }
+
+  async bulkUpdateStatus(dto: BulkUpdateStatusDto, sppgId?: string) {
+    const targetKey = normalizeMenuKey(dto.menuName);
+    const where: any = {};
+    if (sppgId) where.user = { sppgId };
+    if (dto.onlyPending) where.status = 'received';
+
+    const candidates = await this.prisma.menuRequest.findMany({
+      where,
+      select: { id: true, menuName: true },
+    });
+
+    const matchingIds = candidates
+      .filter((c) => normalizeMenuKey(c.menuName) === targetKey)
+      .map((c) => c.id);
+
+    if (matchingIds.length === 0) {
+      throw new NotFoundException(
+        `Tidak ada usulan untuk "${dto.menuName}" yang sesuai filter untuk diperbarui.`,
+      );
+    }
+
+    const result = await this.prisma.menuRequest.updateMany({
+      where: { id: { in: matchingIds } },
+      data: {
+        status: dto.status,
+        ...(dto.adminNote !== undefined && { adminNote: dto.adminNote }),
+      },
+    });
+
+    return {
+      updatedCount: result.count,
+      menuName: dto.menuName,
+    };
   }
 
   async updateStatus(id: string, dto: UpdateStatusDto, sppgId?: string) {

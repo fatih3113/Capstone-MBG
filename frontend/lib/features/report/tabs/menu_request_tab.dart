@@ -109,8 +109,18 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
     );
   }
 
+  // Menghitung sisa kuota usulan minggu ini (maksimal 2 usulan per 7 hari).
+  int get _weeklyQuotaRemaining {
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    final usedThisWeek = _myRequests.where((r) => r.submittedAt.isAfter(cutoff)).length;
+    return (2 - usedThisWeek).clamp(0, 2);
+  }
+
   // Wadah kartu formulir pengajuan usulan menu makanan baru.
   Widget _buildForm() {
+    final remaining = _weeklyQuotaRemaining;
+    final quotaColor = remaining > 0 ? AppColors.primary : AppColors.error;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -136,9 +146,26 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
                       color: AppColors.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
-                Text('Usulkan Menu Baru',
-                    style: AppTextStyles.titleMedium.copyWith(
-                        color: AppColors.primary)),
+                Expanded(
+                  child: Text('Usulkan Menu Baru',
+                      style: AppTextStyles.titleMedium.copyWith(
+                          color: AppColors.primary)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: quotaColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: quotaColor.withValues(alpha: 0.35)),
+                  ),
+                  child: Text(
+                    'Kuota: $remaining/2 minggu ini',
+                    style: AppTextStyles.caption.copyWith(
+                      color: quotaColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -172,21 +199,39 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
               ),
             ),
             const SizedBox(height: 16),
+            if (remaining == 0) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded, color: AppColors.error, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Kuota usulan minggu ini sudah habis (maks. 2 usulan per minggu). Kamu bisa mengusulkan lagi minggu depan.',
+                        style: AppTextStyles.caption.copyWith(color: AppColors.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             // CustomButton: tombol kirim usulan dengan indikator progres saat proses kirim
             SizedBox(
               width: double.infinity,
               child: CustomButton(
-                label: _isSubmitting ? 'Mengirim...' : 'Kirim Usulan',
-                onPressed: _isSubmitting ? () {} : _submit,
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.send_rounded,
-                        color: Colors.white, size: 18),
+                label: _isSubmitting
+                    ? 'Mengirim...'
+                    : (remaining == 0 ? 'Kuota Minggu Ini Habis' : 'Kirim Usulan'),
+                onPressed: (_isSubmitting || remaining == 0) ? null : _submit,
+                isLoading: _isSubmitting,
+                icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
               ),
             ),
           ],

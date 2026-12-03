@@ -1,18 +1,28 @@
 import { useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { menuRequestsApi } from '@/api/endpoints';
-import type { MenuRequest, MenuRequestStatus } from '@/types/api.types';
+import type { GroupedMenuRequest, MenuRequest, MenuRequestStatus } from '@/types/api.types';
 import { STATUSES, STATUS_LABELS } from './types';
 
 interface MenuRequestUpdateStatusProps {
-  request: MenuRequest;
+  request?: MenuRequest;
+  bulkGroup?: GroupedMenuRequest;
   onSuccess: () => void;
   onClose: () => void;
 }
 
-export default function MenuRequestUpdateStatus({ request, onSuccess, onClose }: MenuRequestUpdateStatusProps) {
-  const [newStatus, setNewStatus] = useState<MenuRequestStatus>(request.status as MenuRequestStatus);
-  const [adminNote, setAdminNote] = useState(request.adminNote ?? '');
+export default function MenuRequestUpdateStatus({
+  request,
+  bulkGroup,
+  onSuccess,
+  onClose,
+}: MenuRequestUpdateStatusProps) {
+  const isBulk = Boolean(bulkGroup && !request);
+  const [newStatus, setNewStatus] = useState<MenuRequestStatus>(
+    (request?.status as MenuRequestStatus) ?? 'considered',
+  );
+  const [adminNote, setAdminNote] = useState(request?.adminNote ?? '');
+  const [onlyPending, setOnlyPending] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -20,7 +30,11 @@ export default function MenuRequestUpdateStatus({ request, onSuccess, onClose }:
     setIsSaving(true);
     setError('');
     try {
-      await menuRequestsApi.updateStatus(request.id, newStatus, adminNote);
+      if (isBulk && bulkGroup) {
+        await menuRequestsApi.bulkUpdateStatus(bulkGroup.menuName, newStatus, adminNote, onlyPending);
+      } else if (request) {
+        await menuRequestsApi.updateStatus(request.id, newStatus, adminNote);
+      }
       onSuccess();
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'Gagal menyimpan status');
@@ -33,7 +47,9 @@ export default function MenuRequestUpdateStatus({ request, onSuccess, onClose }:
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal modal--sm" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal__header">
-          <h2 className="modal__title">Update Status Usulan</h2>
+          <h2 className="modal__title">
+            {isBulk ? 'Update Status Massal' : 'Update Status Usulan'}
+          </h2>
           <button type="button" className="modal__close" onClick={onClose} aria-label="Tutup">
             <X size={20} />
           </button>
@@ -53,15 +69,31 @@ export default function MenuRequestUpdateStatus({ request, onSuccess, onClose }:
               gap: '0.25rem',
             }}
           >
-            <span style={{ fontSize: '0.78rem', color: 'var(--color-text-3)', fontWeight: 600 }}>
-              Usulan dari {request.user.name}{request.user.schoolLevel ? ` (${request.user.schoolLevel})` : ''}
-            </span>
-            <strong style={{ fontSize: '0.98rem', color: 'var(--color-text)' }}>{request.menuName}</strong>
-            {request.reason && (
-              <span style={{ fontSize: '0.84rem', color: 'var(--color-text-2)' }}>
-                Alasan: {request.reason}
-              </span>
-            )}
+            {isBulk && bulkGroup ? (
+              <>
+                <span style={{ fontSize: '0.78rem', color: 'var(--color-text-3)', fontWeight: 600 }}>
+                  Ringkasan Usulan Menu ({bulkGroup.count} pengusul)
+                </span>
+                <strong style={{ fontSize: '0.98rem', color: 'var(--color-text)' }}>
+                  {bulkGroup.menuName}
+                </strong>
+                <span style={{ fontSize: '0.84rem', color: 'var(--color-text-2)' }}>
+                  {bulkGroup.pendingCount ?? 0} berstatus Diterima (baru)
+                </span>
+              </>
+            ) : request ? (
+              <>
+                <span style={{ fontSize: '0.78rem', color: 'var(--color-text-3)', fontWeight: 600 }}>
+                  Usulan dari {request.user.name}{request.user.schoolLevel ? ` (${request.user.schoolLevel})` : ''}
+                </span>
+                <strong style={{ fontSize: '0.98rem', color: 'var(--color-text)' }}>{request.menuName}</strong>
+                {request.reason && (
+                  <span style={{ fontSize: '0.84rem', color: 'var(--color-text-2)' }}>
+                    Alasan: {request.reason}
+                  </span>
+                )}
+              </>
+            ) : null}
           </div>
 
           <div className="form-group">
@@ -75,6 +107,26 @@ export default function MenuRequestUpdateStatus({ request, onSuccess, onClose }:
               {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
             </select>
           </div>
+
+          {isBulk && (
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                fontSize: '0.86rem',
+                color: 'var(--color-text-2)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={onlyPending}
+                onChange={(e) => setOnlyPending(e.target.checked)}
+              />
+              Hanya perbarui usulan yang masih berstatus &quot;Diterima&quot;
+            </label>
+          )}
 
           <div className="form-group">
             <label htmlFor="modal-admin-note" className="form-label">Catatan Admin (opsional)</label>
@@ -95,7 +147,7 @@ export default function MenuRequestUpdateStatus({ request, onSuccess, onClose }:
             Batal
           </button>
           <button id="modal-save-btn" type="button" className="btn btn--primary" onClick={handleSave} disabled={isSaving}>
-            {isSaving ? 'Menyimpan...' : <><Check size={16} /> Simpan</>}
+            {isSaving ? 'Menyimpan...' : <><Check size={16} /> {isBulk ? 'Simpan untuk Semua' : 'Simpan'}</>}
           </button>
         </div>
       </div>

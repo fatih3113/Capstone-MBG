@@ -146,7 +146,15 @@ export interface MenuRequest {
 
 export type MenuRequestStatus = 'received' | 'reviewing' | 'considered' | 'approved' | 'rejected';
 
-export interface GroupedMenuRequest { menuName: string; count: number; }
+export interface GroupedMenuRequest {
+  menuName: string;
+  count: number;
+  pendingCount?: number;
+  reviewingCount?: number;
+  consideredCount?: number;
+  approvedCount?: number;
+  rejectedCount?: number;
+}
 
 // Food Ratings
 export interface FoodRanking {
