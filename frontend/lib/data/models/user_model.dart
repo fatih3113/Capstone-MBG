@@ -20,6 +20,10 @@ class UserModel {
   final String? provinsi;
   final String? kabupatenKota;
 
+  // Auth provider & kelengkapan profil
+  final String authProvider; // 'local' | 'google'
+  final bool profileComplete;
+
   // Alergi makanan (hanya untuk pemilik akun)
   // allergyFilled = false → belum diisi; true + allergies kosong → "Tidak ada alergi"
   final List<String> allergies;
@@ -42,37 +46,54 @@ class UserModel {
     this.sppgName,
     this.provinsi,
     this.kabupatenKota,
+    this.authProvider = 'local',
+    this.profileComplete = false,
     this.allergies = const [],
     this.allergyOther,
     this.allergyFilled = false,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
+    final schoolId = json['school_id']?.toString();
+    final sppgId = json['sppg_id'] as String?;
+    final gender = json['gender'] as String?;
+    final age = json['age'] is int
+        ? json['age'] as int
+        : (json['age'] is num ? (json['age'] as num).toInt() : null);
+    final allergyFilled = json['allergy_filled'] as bool? ?? false;
+    final computedComplete = (gender != null && gender.trim().isNotEmpty) &&
+        age != null &&
+        (sppgId != null && sppgId.trim().isNotEmpty) &&
+        (schoolId != null && schoolId.trim().isNotEmpty) &&
+        allergyFilled;
+
     return UserModel(
       id: json['id']?.toString() ?? '',
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
-      schoolId: json['school_id']?.toString(),
+      schoolId: schoolId,
       schoolName: json['school_name'] as String?,
       className: json['class'] as String?,
-      gender: json['gender'] as String?,
-      age: json['age'] as int?,
+      gender: gender,
+      age: age,
       profileImageUrl: (json['profile_image_url'] ?? json['profileImageUrl']) as String?,
       schoolLevel: json['school_level'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : DateTime.now(),
-      sppgId: json['sppg_id'] as String?,
+      sppgId: sppgId,
       sppgName: json['sppg_name'] as String?,
       provinsi: json['provinsi'] as String?,
       kabupatenKota: json['kabupaten_kota'] as String?,
+      authProvider: (json['auth_provider'] as String?) ?? 'local',
+      profileComplete: json['profile_complete'] as bool? ?? computedComplete,
       // Data lama (cache / akun lama) tidak punya field ini → anggap belum diisi
       allergies: (json['allergies'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
       allergyOther: json['allergy_other'] as String?,
-      allergyFilled: json['allergy_filled'] as bool? ?? false,
+      allergyFilled: allergyFilled,
     );
   }
 
@@ -93,6 +114,8 @@ class UserModel {
       'sppg_name': sppgName,
       'provinsi': provinsi,
       'kabupaten_kota': kabupatenKota,
+      'auth_provider': authProvider,
+      'profile_complete': profileComplete,
       'allergies': allergies,
       'allergy_other': allergyOther,
       'allergy_filled': allergyFilled,
@@ -115,6 +138,8 @@ class UserModel {
     String? sppgName,
     String? provinsi,
     String? kabupatenKota,
+    String? authProvider,
+    bool? profileComplete,
     List<String>? allergies,
     String? allergyOther,
     bool? allergyFilled,
@@ -135,6 +160,8 @@ class UserModel {
       sppgName: sppgName ?? this.sppgName,
       provinsi: provinsi ?? this.provinsi,
       kabupatenKota: kabupatenKota ?? this.kabupatenKota,
+      authProvider: authProvider ?? this.authProvider,
+      profileComplete: profileComplete ?? this.profileComplete,
       // allergyOther ikut terbawa; untuk mengubahnya (termasuk menjadi null)
       // gunakan withAllergy().
       allergies: allergies ?? this.allergies,
@@ -149,6 +176,10 @@ class UserModel {
     required List<String> allergies,
     String? allergyOther,
   }) {
+    final nowComplete = (gender != null && gender!.trim().isNotEmpty) &&
+        age != null &&
+        (sppgId != null && sppgId!.trim().isNotEmpty) &&
+        (schoolId != null && schoolId!.trim().isNotEmpty);
     return UserModel(
       id: id,
       name: name,
@@ -165,6 +196,8 @@ class UserModel {
       sppgName: sppgName,
       provinsi: provinsi,
       kabupatenKota: kabupatenKota,
+      authProvider: authProvider,
+      profileComplete: profileComplete || nowComplete,
       allergies: List.unmodifiable(allergies),
       allergyOther: allergies.contains(AllergyConstants.otherValue)
           ? allergyOther

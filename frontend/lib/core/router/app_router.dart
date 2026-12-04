@@ -1,10 +1,13 @@
 // Konfigurasi routing aplikasi menggunakan GoRouter: mendaftarkan seluruh path navigasi, alur autentikasi, layout navigasi bawah (ShellRoute), serta halaman error 404.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../../data/models/food_model.dart';
+import '../../providers/auth_provider.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/register_page.dart';
+import '../../features/auth/complete_profile_page.dart';
 import '../../features/auth/forgot_password_page.dart';
 import '../../features/main/main_page.dart';
 import '../../features/home/home_page.dart';
@@ -20,11 +23,28 @@ import '../../features/notifications/notification_page.dart';
 class AppRouter {
   // createRouter: mengembalikan objek GoRouter yang memetakan URL path ke halaman widget yang sesuai.
   static GoRouter createRouter(BuildContext context) {
+    final authProvider = context.read<AuthProvider>();
     return GoRouter(
       initialLocation: '/',
+      refreshListenable: authProvider,
       debugLogDiagnostics: true,
       redirect: (ctx, state) {
-        // Auth guard - memeriksa sesi login pengguna. SplashScreen menangani pemeriksaan token awal.
+        final loc = state.matchedLocation;
+        if (loc == '/') return null;
+
+        if (authProvider.isAuthenticated) {
+          if (!authProvider.isProfileComplete && loc != '/complete-profile') {
+            return '/complete-profile';
+          }
+          if (authProvider.isProfileComplete &&
+              (loc == '/complete-profile' ||
+                  loc == '/login' ||
+                  loc == '/register')) {
+            return '/home';
+          }
+        } else if (loc == '/complete-profile') {
+          return '/login';
+        }
         return null;
       },
       routes: [
@@ -34,7 +54,7 @@ class AppRouter {
           builder: (_, __) => const SplashScreen(),
         ),
 
-        // GoRoute: kelompok rute autentikasi (login, pendaftaran akun baru, dan lupa password).
+        // GoRoute: kelompok rute autentikasi (login, pendaftaran akun baru, lengkapi data, dan lupa password).
         GoRoute(
           path: '/login',
           builder: (_, __) => const LoginPage(),
@@ -42,6 +62,10 @@ class AppRouter {
         GoRoute(
           path: '/register',
           builder: (_, __) => const RegisterPage(),
+        ),
+        GoRoute(
+          path: '/complete-profile',
+          builder: (_, __) => const CompleteProfilePage(),
         ),
         GoRoute(
           path: '/forgot-password',

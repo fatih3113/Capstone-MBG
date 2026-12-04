@@ -2,9 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/constants/app_constants.dart';
+import '../../providers/auth_provider.dart';
 import '../../shared/widgets/app_logo.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -68,8 +70,10 @@ class _SplashScreenState extends State<SplashScreen>
     _startAnimations();
   }
 
-  // Menjalankan urutan animasi satu per satu, lalu berpindah ke halaman login.
+  // Menjalankan urutan animasi satu per satu sekaligus memeriksa status login & kelengkapan profil.
   Future<void> _startAnimations() async {
+    final authFuture = context.read<AuthProvider>().checkAuthStatus();
+
     await Future.delayed(const Duration(milliseconds: 200));
     _logoController.forward();
 
@@ -77,8 +81,18 @@ class _SplashScreenState extends State<SplashScreen>
     _textController.forward();
     _progressController.forward();
 
-    await Future.delayed(const Duration(seconds: AppConstants.splashDuration));
-    if (mounted) context.go('/login');
+    await Future.wait([
+      Future.delayed(const Duration(seconds: AppConstants.splashDuration)),
+      authFuture,
+    ]);
+    if (!mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    if (auth.isAuthenticated) {
+      context.go(auth.isProfileComplete ? '/home' : '/complete-profile');
+    } else {
+      context.go('/login');
+    }
   }
 
   @override

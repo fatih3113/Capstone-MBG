@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_constants.dart';
@@ -9,11 +11,29 @@ import '../../core/network/dio_client.dart';
 import '../dummy/dummy_data.dart';
 import '../models/user_model.dart';
 
+class GoogleAuthResult {
+  final bool canceled;
+  final ApiResponse<Map<String, dynamic>>? response;
+
+  const GoogleAuthResult.canceled()
+      : canceled = true,
+        response = null;
+
+  const GoogleAuthResult.completed(this.response) : canceled = false;
+}
+
 /// Authentication service.
 /// Uses mock data when USE_MOCK = true.
 /// Toggle to false and set real base URL for production.
 class AuthService {
   static const bool _useMock = false; // Toggle for production
+
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: const ['email', 'profile'],
+    serverClientId: ApiConstants.googleServerClientId.isNotEmpty
+        ? ApiConstants.googleServerClientId
+        : null,
+  );
 
   // ─── LOGIN ────────────────────────────────────────────────────────
   Future<ApiResponse<Map<String, dynamic>>> login({
@@ -50,6 +70,140 @@ class AuthService {
       );
     } catch (e) {
       return ApiResponse.error(message: 'Terjadi kesalahan. Silakan coba lagi.');
+    }
+  }
+
+  // ─── GOOGLE AUTH ──────────────────────────────────────────────────
+  Future<GoogleAuthResult> loginWithGoogle() async {
+    try {
+      final account = await _googleSignIn.signIn();
+      if (account == null) {
+        return const GoogleAuthResult.canceled();
+      }
+
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        return GoogleAuthResult.completed(
+          ApiResponse.error(
+            message:
+                'Token Google tidak tersedia. Pastikan GOOGLE_SERVER_CLIENT_ID sudah dikonfigurasi.',
+          ),
+        );
+      }
+
+      final response = await DioClient.instance.post(
+        ApiConstants.authGoogle,
+        data: {'id_token': idToken},
+      );
+      final apiResponse = ApiResponse.fromJson(
+        response.data,
+        (data) => data as Map<String, dynamic>,
+      );
+
+      if (apiResponse.success && apiResponse.data != null) {
+        final token = apiResponse.data!['token'] as String?;
+        if (token != null && token.isNotEmpty) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(AppConstants.keyToken, token);
+        }
+      }
+
+      return GoogleAuthResult.completed(apiResponse);
+    } on PlatformException catch (e) {
+      final code = e.code.toLowerCase();
+      if (code == 'sign_in_canceled' || code == 'canceled') {
+        return const GoogleAuthResult.canceled();
+      }
+      if (code == 'network_error') {
+        return GoogleAuthResult.completed(
+          ApiResponse.error(
+            message:
+                'Gagal terhubung ke layanan Google. Periksa koneksi internet Anda.',
+          ),
+        );
+      }
+      return GoogleAuthResult.completed(
+        ApiResponse.error(
+          message: 'Gagal masuk dengan Google. Silakan coba lagi.',
+        ),
+      );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return GoogleAuthResult.completed(
+          ApiResponse.error(
+            message:
+                'Gagal terhubung ke server. Periksa koneksi internet Anda.',
+          ),
+        );
+      }
+      return GoogleAuthResult.completed(
+        ApiResponse.error(
+          message:
+              _backendMessage(e) ?? 'Login dengan Google gagal. Silakan coba lagi.',
+        ),
+      );
+    } catch (_) {
+      return GoogleAuthResult.completed(
+        ApiResponse.error(
+          message: 'Terjadi kesalahan saat masuk dengan Google. Silakan coba lagi.',
+        ),
+      );
+    }
+  }
+
+  // ─── LENGKAPI DATA GOOGLE ─────────────────────────────────────────
+  Future<ApiResponse<Map<String, dynamic>>> completeGoogleProfile({
+    required String name,
+    required String gender,
+    required int age,
+    required String sppgCode,
+    String? schoolId,
+    Map<String, dynamic>? newInstitution,
+    String? className,
+    required List<String> allergies,
+    String? allergyOther,
+  }) async {
+    try {
+      final response = await DioClient.instance.post(
+        ApiConstants.authGoogleComplete,
+        data: {
+          'name': name,
+          'gender': gender,
+          'age': age,
+          'sppg_code': sppgCode,
+          if (schoolId != null) 'school_id': schoolId,
+          if (newInstitution != null) 'new_institution': newInstitution,
+          if (className != null && className.isNotEmpty) 'class': className,
+          'allergies': allergies,
+          'allergy_other': allergyOther,
+          'allergy_filled': true,
+        },
+      );
+      return ApiResponse.fromJson(
+        response.data,
+        (data) => data is Map
+            ? Map<String, dynamic>.from(data)
+            : <String, dynamic>{},
+      );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return ApiResponse.error(
+          message: 'Gagal terhubung ke server. Periksa koneksi internet Anda.',
+        );
+      }
+      return ApiResponse.error(
+        message:
+            _backendMessage(e) ?? e.message ?? 'Gagal menyimpan data profil.',
+      );
+    } catch (_) {
+      return ApiResponse.error(
+        message: 'Terjadi kesalahan. Silakan coba lagi.',
+      );
     }
   }
 
@@ -251,6 +405,9 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(AppConstants.keyToken);
     await prefs.remove(AppConstants.keyUser);
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
     if (!_useMock) {
       try {
         await DioClient.instance.post(ApiConstants.logout);

@@ -7,6 +7,13 @@ import '../data/services/auth_service.dart';
 
 enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
 
+enum GoogleLoginOutcome {
+  successComplete,
+  successIncomplete,
+  canceled,
+  error,
+}
+
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService;
 
@@ -21,6 +28,7 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get isLoading => _status == AuthStatus.loading;
+  bool get isProfileComplete => _user?.profileComplete ?? false;
   String get userName => _user?.name ?? 'Pengguna';
 
   Future<void> checkAuthStatus() async {
@@ -45,8 +53,13 @@ class AuthProvider extends ChangeNotifier {
     final response = await _authService.login(email: email, password: password);
 
     if (response.success && response.data != null) {
-      final userData = response.data!['user'] as Map<String, dynamic>?;
-      if (userData != null) {
+      final rawUser = response.data!['user'] as Map<String, dynamic>?;
+      if (rawUser != null) {
+        final userData = Map<String, dynamic>.from(rawUser);
+        if (!userData.containsKey('profile_complete') &&
+            response.data!['profile_complete'] is bool) {
+          userData['profile_complete'] = response.data!['profile_complete'];
+        }
         _user = UserModel.fromJson(userData);
         await _authService.cacheUser(_user!);
       }
@@ -59,6 +72,96 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  /// Login atau register menggunakan akun Google.
+  Future<GoogleLoginOutcome> loginWithGoogle() async {
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await _authService.loginWithGoogle();
+    if (result.canceled) {
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return GoogleLoginOutcome.canceled;
+    }
+
+    final response = result.response;
+    if (response != null && response.success && response.data != null) {
+      final rawUser = response.data!['user'] as Map<String, dynamic>?;
+      final topLevelComplete = response.data!['profile_complete'] as bool?;
+      if (rawUser != null) {
+        final userData = Map<String, dynamic>.from(rawUser);
+        if (!userData.containsKey('profile_complete') &&
+            topLevelComplete != null) {
+          userData['profile_complete'] = topLevelComplete;
+        }
+        _user = UserModel.fromJson(userData);
+        await _authService.cacheUser(_user!);
+      }
+      _status = AuthStatus.authenticated;
+      notifyListeners();
+
+      final complete = topLevelComplete ?? _user?.profileComplete ?? false;
+      return complete
+          ? GoogleLoginOutcome.successComplete
+          : GoogleLoginOutcome.successIncomplete;
+    }
+
+    _status = AuthStatus.error;
+    _errorMessage = response?.message ?? 'Login dengan Google gagal.';
+    notifyListeners();
+    return GoogleLoginOutcome.error;
+  }
+
+  /// Melengkapi profil pengguna yang masuk lewat Google.
+  Future<bool> completeGoogleProfile({
+    required String name,
+    required String gender,
+    required int age,
+    required String sppgCode,
+    String? schoolId,
+    Map<String, dynamic>? newInstitution,
+    String? className,
+    required List<String> allergies,
+    String? allergyOther,
+  }) async {
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
+
+    final response = await _authService.completeGoogleProfile(
+      name: name,
+      gender: gender,
+      age: age,
+      sppgCode: sppgCode,
+      schoolId: schoolId,
+      newInstitution: newInstitution,
+      className: className,
+      allergies: allergies,
+      allergyOther: allergyOther,
+    );
+
+    if (response.success && response.data != null) {
+      final raw = response.data!;
+      final rawUser = raw['user'] is Map
+          ? Map<String, dynamic>.from(raw['user'] as Map)
+          : Map<String, dynamic>.from(raw);
+      if (!rawUser.containsKey('profile_complete')) {
+        rawUser['profile_complete'] = raw['profile_complete'] ?? true;
+      }
+      _user = UserModel.fromJson(rawUser);
+      await _authService.cacheUser(_user!);
+      _status = AuthStatus.authenticated;
+      notifyListeners();
+      return true;
+    }
+
+    _status = AuthStatus.authenticated;
+    _errorMessage = response.message;
+    notifyListeners();
+    return false;
   }
 
   Future<bool> register({

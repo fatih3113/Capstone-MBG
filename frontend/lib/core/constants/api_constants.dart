@@ -28,9 +28,16 @@ class ApiConstants {
   static const int connectTimeout = 30000; // ms
   static const int receiveTimeout = 30000; // ms
 
+  // Google Sign-In Web Client ID (disuntikkan via --dart-define=GOOGLE_SERVER_CLIENT_ID=...)
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
+
   // Endpoint untuk autentikasi pengguna (login, daftar, reset password).
   static const String login = '/auth/login';
   static const String register = '/auth/register';
+  static const String authGoogle = '/auth/google';
+  static const String authGoogleComplete = '/auth/google/complete';
   static const String logout = '/auth/logout';
   static const String refreshToken = '/auth/refresh-token';
   static const String forgotPassword = '/auth/forgot-password';

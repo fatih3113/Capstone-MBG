@@ -10,6 +10,7 @@ import '../../providers/auth_provider.dart';
 import '../../shared/widgets/custom_button.dart';
 import '../../shared/widgets/custom_text_field.dart';
 import '../../shared/widgets/app_logo.dart';
+import 'widgets/registration_steps.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -103,14 +104,38 @@ class _LoginPageState extends State<LoginPage>
     if (!mounted) return;
 
     if (success) {
-      _showNotif('Login berhasil! Selamat datang 👋', success: true);
-      // Navigasi ke halaman Home dan menghapus semua riwayat navigasi sebelumnya.
-      context.go('/home');
+      if (authProvider.isProfileComplete) {
+        _showNotif('Login berhasil! Selamat datang 👋', success: true);
+        context.go('/home');
+      } else {
+        context.go('/complete-profile');
+      }
     } else {
       _showNotif(
         authProvider.errorMessage ?? 'Login gagal. Periksa email dan password.',
         success: false,
       );
+    }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    final authProvider = context.read<AuthProvider>();
+    final outcome = await authProvider.loginWithGoogle();
+    if (!mounted) return;
+
+    switch (outcome) {
+      case GoogleLoginOutcome.successComplete:
+        _showNotif('Login berhasil! Selamat datang 👋', success: true);
+        context.go('/home');
+      case GoogleLoginOutcome.successIncomplete:
+        context.go('/complete-profile');
+      case GoogleLoginOutcome.canceled:
+        break;
+      case GoogleLoginOutcome.error:
+        _showNotif(
+          authProvider.errorMessage ?? 'Login dengan Google gagal.',
+          success: false,
+        );
     }
   }
 
@@ -202,12 +227,21 @@ class _LoginPageState extends State<LoginPage>
                     // Consumer<AuthProvider>: tombol Masuk otomatis menampilkan loading spinner
                     // saat isLoading berubah, tanpa perlu rebuild seluruh halaman.
                     Consumer<AuthProvider>(
-                      builder: (_, auth, __) => CustomButton(
-                        label: 'Masuk',
-                        onPressed: _handleLogin,
-                        isLoading: auth.isLoading,
-                        icon: const Icon(Icons.login_rounded,
-                          color: Colors.white, size: 18),
+                      builder: (_, auth, __) => Column(
+                        children: [
+                          CustomButton(
+                            label: 'Masuk',
+                            onPressed: _handleLogin,
+                            isLoading: auth.isLoading,
+                            icon: const Icon(Icons.login_rounded,
+                                color: Colors.white, size: 18),
+                          ),
+                          const SizedBox(height: 16),
+                          GoogleContinueSection(
+                            isLoading: auth.isLoading,
+                            onPressed: _handleGoogleLogin,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 32),
