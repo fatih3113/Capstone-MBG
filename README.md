@@ -84,8 +84,36 @@ npm run dev
 ```bash
 cd frontend
 flutter pub get
-flutter run
+flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=<WEB_CLIENT_ID_ANDA>
 ```
+
+### 3A. Konfigurasi Google OAuth (Login/Register dengan Google)
+
+Agar fitur **"Lanjutkan dengan Google"** berfungsi pada aplikasi mobile Flutter dan backend Express, lakukan konfigurasi di Google Cloud Console:
+
+1. **Buat OAuth Consent Screen**
+   - Buka Google Cloud Console -> **APIs & Services** -> **OAuth consent screen**.
+   - Pilih **External** (atau Internal untuk organisasi), isi nama aplikasi (`MBG Nutrition`), email dukungan, dan tambahkan scope `email` serta `profile`.
+
+2. **Buat OAuth Client ID tipe Web (untuk Backend & `serverClientId`)**
+   - Masuk ke **Credentials** -> **Create Credentials** -> **OAuth client ID** -> pilih **Web application**.
+   - Salin **Client ID** (format `xxxx.apps.googleusercontent.com`).
+   - Masukkan ke `backend/.env` sebagai `GOOGLE_CLIENT_ID=<WEB_CLIENT_ID>`.
+   - Saat menjalankan atau mem-build Flutter, kirimkan ID yang sama melalui `--dart-define=GOOGLE_SERVER_CLIENT_ID=<WEB_CLIENT_ID>` (jangan menulis Client ID secara langsung di kode atau menyimpannya di repositori).
+
+3. **Buat OAuth Client ID tipe Android**
+   - Masuk ke **Credentials** -> **Create Credentials** -> **OAuth client ID** -> pilih **Android**.
+   - Isi **Package name**: `com.capstone.mbg_nutrition`.
+   - Ambil **SHA-1** certificate fingerprint dari mesin pengembang:
+     ```bash
+     cd frontend/android
+     ./gradlew signingReport
+     ```
+     (Pada Windows PowerShell: `.\gradlew.bat signingReport`). Salin nilai `SHA1` pada varian `debug` (dan `release` saat rilis).
+   - **Penting:** Setiap laptop/komputer pengembang memiliki debug keystore yang berbeda. **SHA-1 debug dari tiap laptop pengembang harus didaftarkan** di Google Cloud Console agar login Google berjalan di semua perangkat pengujian.
+
+4. **Keamanan Rahasia**
+   - Jangan pernah melakukan commit file `.env`, keystore, atau rahasia OAuth (`GOOGLE_CLIENT_ID` / client secret) ke repositori Git. Gunakan `.env.example` sebagai template.
 
 ### 4. Buka Dashboard Web Admin
 
@@ -110,6 +138,8 @@ Buka file `admin-dashboard/index.html` langsung di browser atau gunakan Live Ser
 ### Auth
 - `POST /api/v1/auth/login`
 - `POST /api/v1/auth/register`
+- `POST /api/v1/auth/google`
+- `POST /api/v1/auth/google/complete`
 
 ### Scan & Prediksi
 - `POST /api/v1/predictions/classify` — Upload gambar, deteksi makanan

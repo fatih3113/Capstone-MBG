@@ -55,8 +55,23 @@ Authorization: Bearer {token}
 
 ### 1.2 Login Pengguna
 - **POST** `/auth/login`
+- Respons menyertakan `token`, `user` (snake_case), dan `profile_complete` (`boolean`).
+- Jika akun terdaftar via Google tanpa password lokal, endpoint menolak dengan pesan `"Akun ini terdaftar dengan Google. Gunakan tombol Lanjutkan dengan Google."`.
 
-### 1.3 Cek SPPG Berdasarkan Kode
+### 1.3 Login / Register dengan Google
+- **POST** `/auth/google`
+- **Body:** `{ "id_token": "<Google ID Token>" }`
+- Backend memverifikasi token langsung ke server Google (`OAuth2Client.verifyIdToken`, `audience = GOOGLE_CLIENT_ID`, `email_verified = true`).
+- Jika `google_id` sudah ada -> login; jika `email` sudah ada tanpa `google_id` -> menautkan `google_id` ke akun tersebut; jika belum ada -> membuat akun baru (`role: "student"`, `auth_provider: "google"`, `account_status: "ACTIVE"`).
+- Menolak role admin (`admin`, `BGN_ADMIN`, `SPPG_ADMIN`) dan akun non-`ACTIVE`.
+- **Response:** `{ "token", "user", "is_new_user": boolean, "profile_complete": boolean }`.
+
+### 1.4 Lengkapi Data Akun Google
+- **POST** `/auth/google/complete` *(memerlukan header `Authorization: Bearer {token}`)*
+- **Body:** `name`, `gender` (`L` | `P`), `age`, `sppg_code`, `school_id` atau `new_institution`, `class` (opsional), `allergies`, `allergy_other`, `allergy_filled`.
+- Menggunakan ulang validasi SPPG, lembaga baru, dan alergi dari alur registrasi. Mengembalikan `user` terbaru dan `profile_complete: true`.
+
+### 1.5 Cek SPPG Berdasarkan Kode
 - **GET** `/sppg/by-code/:code`
 - Digunakan saat pendaftaran untuk validasi kode SPPG unit pelayanan gizi.
 
