@@ -349,7 +349,9 @@ CREATE TABLE public.users (
     id text NOT NULL,
     name text NOT NULL,
     email text NOT NULL,
-    password_hash text NOT NULL,
+    password_hash text,
+    google_id text,
+    auth_provider text DEFAULT 'local'::text NOT NULL,
     role text DEFAULT 'student'::text NOT NULL,
     school_id text,
     class text,
@@ -365,6 +367,7 @@ CREATE TABLE public.users (
     allergy_filled boolean DEFAULT false NOT NULL,
     account_status text DEFAULT 'ACTIVE'::text NOT NULL,
     CONSTRAINT users_account_status_check CHECK ((account_status = ANY (ARRAY['PENDING'::text, 'ACTIVE'::text, 'REJECTED'::text]))),
+    CONSTRAINT users_auth_provider_check CHECK ((auth_provider = ANY (ARRAY['local'::text, 'google'::text]))),
     CONSTRAINT users_allergies_allowed_check CHECK ((allergies <@ ARRAY['kacang'::text, 'telur'::text, 'susu'::text, 'ikan'::text, 'udang'::text, 'gandum'::text, 'kedelai'::text, 'lainnya'::text])),
     CONSTRAINT users_allergy_other_check CHECK (((allergy_other IS NULL) OR ('lainnya'::text = ANY (allergies))))
 );
@@ -596,6 +599,13 @@ CREATE INDEX users_account_status_idx ON public.users USING btree (account_statu
 --
 
 CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email);
+
+
+--
+-- Name: users_google_id_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX users_google_id_key ON public.users USING btree (google_id);
 
 
 --

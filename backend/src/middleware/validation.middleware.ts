@@ -43,19 +43,8 @@ export const validateLogin = [
     .withMessage('Password tidak boleh kosong'),
 ];
 
-// Validasi formulir registrasi: nama, format email, panjang minimal password, gender, umur, SPPG, dan data alergi.
-export const validateRegister = [
-  body('name')
-    .trim()
-    .isLength({ min: 2, max: 100 })
-    .withMessage('Nama harus antara 2-100 karakter'),
-  body('email')
-    .isEmail()
-    .withMessage('Format email tidak valid')
-    .normalizeEmail(),
-  body('password')
-    .isLength({ min: 8 })
-    .withMessage('Password minimal 8 karakter'),
+// Aturan validasi profil & lembaga (dipakai bersama oleh register dan completeGoogleProfile).
+const profileFieldsValidators = [
   body('gender')
     .optional(EMPTY_OK)
     .isIn(['L', 'P'])
@@ -110,6 +99,47 @@ export const validateRegister = [
     .isLength({ max: 100 })
     .withMessage('Kota maksimal 100 karakter'),
   ...allergyValidators,
+];
+
+// Validasi formulir registrasi: nama, format email, panjang minimal password, gender, umur, SPPG, dan data alergi.
+export const validateRegister = [
+  body('name')
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Nama harus antara 2-100 karakter'),
+  body('email')
+    .isEmail()
+    .withMessage('Format email tidak valid')
+    .normalizeEmail(),
+  body('password')
+    .isLength({ min: 8 })
+    .withMessage('Password minimal 8 karakter'),
+  ...profileFieldsValidators,
+];
+
+// Validasi login/register menggunakan Google OAuth token.
+export const validateGoogleAuth = [
+  body('id_token')
+    .isString()
+    .withMessage('Token Google wajib berupa string')
+    .trim()
+    .notEmpty()
+    .withMessage('Token Google wajib diisi'),
+];
+
+// Validasi kelengkapan data profil setelah login Google.
+export const validateGoogleComplete = [
+  body('name')
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Nama harus antara 2-100 karakter'),
+  body('gender')
+    .isIn(['L', 'P'])
+    .withMessage('Jenis kelamin harus L atau P'),
+  body('age')
+    .isInt({ min: 0, max: 100 })
+    .withMessage('Umur harus antara 0-100 tahun'),
+  ...profileFieldsValidators,
 ];
 
 // Validasi pembaruan profil pengguna: memeriksa format data alergi jika dikirim.

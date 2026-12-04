@@ -6,16 +6,33 @@ import { PrismaClient } from '@prisma/client';
 import { ApiResponse } from '../utils/api-response';
 import { logger } from '../utils/logger';
 import { parseAllergyInput, allergyDbFields } from '../utils/allergy';
+import { GoogleAuthError, verifyGoogleIdToken } from '../utils/google-auth';
+import {
+  formatAuthUserResponse,
+  isProfileComplete,
+  resolveInstitutionInTx,
+  resolveSppgId,
+} from '../utils/registration';
+import { JwtRequest } from '../middleware/auth.middleware';
 
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || 'mbg_nutrition_secret_key_change_in_production';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+const BLOCKED_GOOGLE_ROLES = new Set(['admin', 'BGN_ADMIN', 'SPPG_ADMIN']);
 
-/** Cetak detail error validasi ke terminal (password disamarkan). */
+const signUserToken = (user: { id: string; email: string }) =>
+  jwt.sign(
+    { userId: user.id, email: user.email },
+    JWT_SECRET,
+    { expiresIn: JWT_EXPIRES_IN } as jwt.SignOptions,
+  );
+
+/** Cetak detail error validasi ke terminal (password & id_token disamarkan). */
 const logValidationErrors = (label: string, errors: any[]) => {
   const detail = errors.map((e: any) => {
     const field = e.path ?? e.param;
-    return { field, message: e.msg, value: field === 'password' ? '***' : e.value };
+    const masked = field === 'password' || field === 'id_token';
+    return { field, message: e.msg, value: masked ? '***' : e.value };
   });
   logger.warn(`${label}: ${JSON.stringify(detail)}`);
 };
@@ -56,104 +73,30 @@ export class AuthController {
         return;
       }
 
-      // Resolusi SPPG: sppg_code (baru) atau sppg_id (lama / backward compat)
-      let resolvedSppgId: string | undefined;
-      if (sppg_code) {
-        const kode = String(sppg_code).trim().toUpperCase();
-        const sppg = await prisma.sppg.findFirst({
-          where: {
-            kode: { equals: kode, mode: 'insensitive' },
-            verificationStatus: 'APPROVED',
-            operationalStatus: 'ACTIVE',
-            isActive: true,
-          },
-          select: { id: true },
-        });
-        if (!sppg) {
-          res.status(422).json(ApiResponse.error('Kode SPPG tidak ditemukan atau belum aktif', 422));
-          return;
-        }
-        resolvedSppgId = sppg.id;
-      } else if (sppg_id) {
-        const sppg = await prisma.sppg.findUnique({ where: { id: sppg_id } });
-        if (!sppg) {
-          res.status(422).json(ApiResponse.error('SPPG tidak ditemukan', 422));
-          return;
-        }
-        if (!sppg.isActive) {
-          res.status(422).json(ApiResponse.error('SPPG yang dipilih sudah tidak aktif', 422));
-          return;
-        }
-        resolvedSppgId = sppg.id;
+      // Resolusi SPPG memakai helper bersama
+      const sppgRes = await resolveSppgId(prisma, { sppg_code, sppg_id });
+      if (!sppgRes.ok) {
+        res.status(422).json(ApiResponse.error(sppgRes.message, 422));
+        return;
       }
+      const resolvedSppgId = sppgRes.sppgId;
 
       const passwordHash = await bcrypt.hash(password, 12);
 
       // Transaksi: resolusi lembaga + pembuatan user
       const user = await prisma.$transaction(async (tx) => {
-        let resolvedSchoolId: string | undefined = school_id || undefined;
-        let schoolLevel: string | undefined;
-
-        if (new_institution && resolvedSppgId) {
-          const instName = String(new_institution.name).trim();
-          const instLevel = String(new_institution.level).trim();
-          const instCity = new_institution.city ? String(new_institution.city).trim() : undefined;
-
-          // Validasi level
-          const validLevels = ['SD', 'SMP', 'SMA', 'SMK', 'Posyandu'];
-          if (!validLevels.includes(instLevel)) {
-            throw new Error(`VALIDATION:Jenjang lembaga tidak valid. Pilihan: ${validLevels.join(', ')}`);
-          }
-
-          // Cari sekolah dengan nama sama (case-insensitive) di SPPG ini
-          const existing = await tx.school.findFirst({
-            where: {
-              sppgId: resolvedSppgId,
-              name: { equals: instName, mode: 'insensitive' },
-            },
-            select: { id: true, level: true },
-          });
-
-          if (existing) {
-            resolvedSchoolId = existing.id;
-            schoolLevel = existing.level;
-          } else {
-            // Buat sekolah baru
-            const created = await tx.school.create({
-              data: {
-                name: instName,
-                level: instLevel,
-                city: instCity,
-                sppgId: resolvedSppgId,
-              },
-              select: { id: true, level: true },
-            });
-            resolvedSchoolId = created.id;
-            schoolLevel = created.level;
-          }
-        } else if (resolvedSchoolId) {
-          const school = await tx.school.findUnique({ where: { id: resolvedSchoolId } });
-          if (!school) {
-            throw new Error('VALIDATION:Sekolah tidak ditemukan');
-          }
-          if (resolvedSppgId && school.sppgId && school.sppgId !== resolvedSppgId) {
-            throw new Error('VALIDATION:Sekolah tidak terdaftar pada SPPG yang dipilih');
-          }
-          // Jika sekolah belum punya sppgId tapi kita punya, tautkan
-          if (resolvedSppgId && !school.sppgId) {
-            await tx.school.update({
-              where: { id: resolvedSchoolId },
-              data: { sppgId: resolvedSppgId },
-            });
-          }
-          schoolLevel = school.level;
-        }
+        const { schoolId: resolvedSchoolId, schoolLevel } = await resolveInstitutionInTx(tx, {
+          school_id,
+          new_institution,
+          resolvedSppgId,
+        });
 
         return tx.user.create({
           data: {
             name,
             email,
             passwordHash,
+            authProvider: 'local',
             schoolId: resolvedSchoolId,
             schoolLevel,
             sppgId: resolvedSppgId,
@@ -196,7 +139,6 @@ export class AuthController {
 
       const { email, password } = req.body;
 
-      // Find user
       const user = await prisma.user.findUnique({
         where: { email },
         include: {
@@ -210,42 +152,268 @@ export class AuthController {
         return;
       }
 
-      // Verify password
+      if (!user.passwordHash) {
+        res.status(401).json(
+          ApiResponse.error(
+            'Akun ini terdaftar dengan Google. Gunakan tombol Lanjutkan dengan Google.',
+            401,
+          ),
+        );
+        return;
+      }
+
+      if (user.accountStatus !== 'ACTIVE') {
+        res.status(403).json(ApiResponse.error('Akun Anda belum aktif atau ditolak', 403));
+        return;
+      }
+
       const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
       if (!isPasswordValid) {
         res.status(401).json(ApiResponse.error('Email atau password salah', 401));
         return;
       }
 
-      // Generate JWT token
-      const token = jwt.sign(
-        { userId: user.id, email: user.email },
-        JWT_SECRET,
-        { expiresIn: JWT_EXPIRES_IN } as jwt.SignOptions
-      );
-
-      const userData = {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        school_name: user.school?.name,
-        class: user.class_,
-        gender: user.gender,
-        age: user.age,
-        school_level: user.schoolLevel,
-        sppg_id: user.sppgId,
-        sppg_name: user.sppg?.nama ?? null,
-        provinsi: user.sppg?.provinsi ?? null,
-        kabupaten_kota: user.sppg?.kabupatenKota ?? null,
-        // Data alergi hanya untuk pemilik akun (login)
-        allergies: user.allergies,
-        allergy_other: user.allergyOther,
-        allergy_filled: user.allergyFilled,
-      };
+      const token = signUserToken(user);
+      const userData = formatAuthUserResponse(user);
+      const profileComplete = isProfileComplete(user);
 
       logger.info(`User logged in: ${email}`);
-      res.json(ApiResponse.success({ token, user: userData }, 'Login berhasil'));
+      res.json(
+        ApiResponse.success(
+          { token, user: userData, profile_complete: profileComplete },
+          'Login berhasil',
+        ),
+      );
     } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * POST /auth/google — Login / Register otomatis memakai Google ID token
+   */
+  googleAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        logValidationErrors('[GOOGLE AUTH] Validasi gagal', errors.array());
+        res.status(422).json(ApiResponse.validationError(errors.array()));
+        return;
+      }
+
+      const googleProfile = await verifyGoogleIdToken(req.body.id_token);
+
+      const userInclude = {
+        school: { select: { name: true } },
+        sppg: { select: { nama: true, provinsi: true, kabupatenKota: true } },
+      } as const;
+
+      // 1. Cari berdasar googleId terlebih dahulu
+      let user = await prisma.user.findUnique({
+        where: { googleId: googleProfile.googleId },
+        include: userInclude,
+      });
+
+      let isNewUser = false;
+
+      if (!user) {
+        // 2. Cari berdasar email yang sudah terdaftar (case-insensitive)
+        const existingByEmail = await prisma.user.findFirst({
+          where: { email: { equals: googleProfile.email, mode: 'insensitive' } },
+          include: userInclude,
+        });
+
+        if (existingByEmail) {
+          if (BLOCKED_GOOGLE_ROLES.has(existingByEmail.role)) {
+            res.status(403).json(
+              ApiResponse.error('Akun ini tidak dapat masuk lewat Google', 403),
+            );
+            return;
+          }
+          if (existingByEmail.accountStatus !== 'ACTIVE') {
+            res.status(403).json(
+              ApiResponse.error('Akun Anda belum aktif atau ditolak', 403),
+            );
+            return;
+          }
+
+          // Tautkan googleId ke akun yang sudah ada (email_verified sudah dipastikan true)
+          user = await prisma.user.update({
+            where: { id: existingByEmail.id },
+            data: { googleId: googleProfile.googleId },
+            include: userInclude,
+          });
+        } else {
+          // 3. Buat akun dasar baru (student, tanpa password)
+          user = await prisma.user.create({
+            data: {
+              name: googleProfile.name,
+              email: googleProfile.email,
+              googleId: googleProfile.googleId,
+              authProvider: 'google',
+              passwordHash: null,
+              role: 'student',
+              accountStatus: 'ACTIVE',
+            },
+            include: userInclude,
+          });
+          isNewUser = true;
+        }
+      } else {
+        if (BLOCKED_GOOGLE_ROLES.has(user.role)) {
+          res.status(403).json(
+            ApiResponse.error('Akun ini tidak dapat masuk lewat Google', 403),
+          );
+          return;
+        }
+        if (user.accountStatus !== 'ACTIVE') {
+          res.status(403).json(
+            ApiResponse.error('Akun Anda belum aktif atau ditolak', 403),
+          );
+          return;
+        }
+      }
+
+      const token = signUserToken(user);
+      const userData = formatAuthUserResponse(user);
+      const profileComplete = isProfileComplete(user);
+
+      logger.info(`Google auth success for userId=${user.id} isNewUser=${isNewUser}`);
+      res.json(
+        ApiResponse.success(
+          {
+            token,
+            user: userData,
+            is_new_user: isNewUser,
+            profile_complete: profileComplete,
+          },
+          isNewUser ? 'Akun Google berhasil dibuat' : 'Login dengan Google berhasil',
+        ),
+      );
+    } catch (error) {
+      if (error instanceof GoogleAuthError) {
+        res.status(error.statusCode).json(ApiResponse.error(error.message, error.statusCode));
+        return;
+      }
+      next(error);
+    }
+  };
+
+  /**
+   * POST /auth/google/complete — Lengkapi Data Diri, Alergi, dan SPPG & Lembaga
+   */
+  completeGoogleProfile = async (
+    req: JwtRequest,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        logValidationErrors('[GOOGLE COMPLETE] Validasi gagal', errors.array());
+        res.status(422).json(ApiResponse.validationError(errors.array()));
+        return;
+      }
+
+      const userId = req.userId;
+      if (!userId) {
+        res.status(401).json(ApiResponse.error('Token autentikasi diperlukan', 401));
+        return;
+      }
+
+      const {
+        name,
+        school_id,
+        sppg_id,
+        sppg_code,
+        class: className,
+        gender,
+        age,
+        new_institution,
+      } = req.body;
+
+      // Data alergi wajib diisi saat melengkapi profil
+      const allergy = parseAllergyInput(req.body);
+      if (!allergy.ok) {
+        res.status(422).json(ApiResponse.error(allergy.message, 422));
+        return;
+      }
+      if (!allergy.provided) {
+        res.status(422).json(
+          ApiResponse.error('Data alergi wajib diisi (pilih alergi atau Tidak ada alergi)', 422),
+        );
+        return;
+      }
+
+      // Resolusi SPPG wajib ada
+      const sppgRes = await resolveSppgId(prisma, { sppg_code, sppg_id });
+      if (!sppgRes.ok) {
+        res.status(422).json(ApiResponse.error(sppgRes.message, 422));
+        return;
+      }
+      if (!sppgRes.sppgId) {
+        res.status(422).json(ApiResponse.error('Kode SPPG wajib diisi', 422));
+        return;
+      }
+      const resolvedSppgId = sppgRes.sppgId;
+
+      if (!school_id && !new_institution) {
+        res.status(422).json(
+          ApiResponse.error('Pilih sekolah/posyandu atau daftarkan lembaga baru', 422),
+        );
+        return;
+      }
+
+      const updatedUser = await prisma.$transaction(async (tx) => {
+        const current = await tx.user.findUnique({ where: { id: userId } });
+        if (!current) {
+          throw new Error('NOT_FOUND:Pengguna tidak ditemukan');
+        }
+
+        const { schoolId: resolvedSchoolId, schoolLevel } = await resolveInstitutionInTx(tx, {
+          school_id,
+          new_institution,
+          resolvedSppgId,
+        });
+
+        return tx.user.update({
+          where: { id: userId },
+          data: {
+            name: String(name).trim(),
+            gender,
+            age: parseInt(age, 10),
+            class_: className ? String(className).trim() : null,
+            sppgId: resolvedSppgId,
+            schoolId: resolvedSchoolId,
+            schoolLevel,
+            ...allergyDbFields(allergy),
+          },
+          include: {
+            school: { select: { name: true } },
+            sppg: { select: { nama: true, provinsi: true, kabupatenKota: true } },
+          },
+        });
+      });
+
+      const userData = formatAuthUserResponse(updatedUser);
+      const profileComplete = isProfileComplete(updatedUser);
+
+      logger.info(`Google user profile completed: userId=${userId}`);
+      res.json(
+        ApiResponse.success(
+          { user: userData, profile_complete: profileComplete },
+          'Profil berhasil dilengkapi',
+        ),
+      );
+    } catch (error: any) {
+      if (error?.message?.startsWith('NOT_FOUND:')) {
+        res.status(404).json(ApiResponse.error(error.message.replace('NOT_FOUND:', ''), 404));
+        return;
+      }
+      if (error?.message?.startsWith('VALIDATION:')) {
+        res.status(422).json(ApiResponse.error(error.message.replace('VALIDATION:', ''), 422));
+        return;
+      }
       next(error);
     }
   };
@@ -254,8 +422,6 @@ export class AuthController {
    * POST /auth/logout
    */
   logout = async (_req: Request, res: Response): Promise<void> => {
-    // JWT is stateless; client should delete the token
-    // For production, implement token blacklisting with Redis
     res.json(ApiResponse.success(null, 'Logout berhasil'));
   };
 
@@ -265,16 +431,22 @@ export class AuthController {
   forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { email } = req.body;
-      const user = await prisma.user.findUnique({ where: { email } });
+      const neutralMessage = 'Jika email terdaftar, link reset password akan dikirim';
 
-      // Always return success to prevent email enumeration
-      if (user) {
+      if (typeof email !== 'string' || !email.trim()) {
+        res.json(ApiResponse.success(null, neutralMessage));
+        return;
+      }
+
+      const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+
+      // Akun Google / tanpa password: balas pesan netral dan jangan membuat token reset
+      if (user && user.passwordHash && user.authProvider !== 'google') {
         // TODO: Send password reset email via mail service (e.g., Nodemailer + SendGrid)
         logger.info(`Password reset requested for: ${email}`);
       }
 
-      res.json(ApiResponse.success(null,
-        'Jika email terdaftar, link reset password akan dikirim'));
+      res.json(ApiResponse.success(null, neutralMessage));
     } catch (error) {
       next(error);
     }
@@ -285,9 +457,19 @@ export class AuthController {
    */
   resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { token, new_password } = req.body;
+      const { email } = req.body ?? {};
+      const neutralMessage = 'Jika permintaan valid, password berhasil diubah';
+
+      if (typeof email === 'string' && email.trim()) {
+        const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+        if (!user || !user.passwordHash || user.authProvider === 'google') {
+          res.json(ApiResponse.success(null, neutralMessage));
+          return;
+        }
+      }
+
       // TODO: Verify reset token and update password
-      res.json(ApiResponse.success(null, 'Password berhasil diubah'));
+      res.json(ApiResponse.success(null, neutralMessage));
     } catch (error) {
       next(error);
     }

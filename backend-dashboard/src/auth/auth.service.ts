@@ -36,7 +36,8 @@ export class AuthService {
     });
 
     // Pesan sama untuk email salah / password salah (tidak membocorkan email terdaftar)
-    if (!user) {
+    // Akun tanpa passwordHash (mis. Google login) tidak boleh lolos login dashboard
+    if (!user || !user.passwordHash) {
       throw new UnauthorizedException('Email atau password salah');
     }
     const isMatch = await bcrypt.compare(dto.password, user.passwordHash);
