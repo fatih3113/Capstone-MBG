@@ -31,6 +31,7 @@ class ApiConstants {
   // Google Sign-In Web Client ID (disuntikkan via --dart-define=GOOGLE_SERVER_CLIENT_ID=...)
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: '235706878949-o2hru4rkfnnv3k5d7n1q9uhd4e2qs0ku.apps.googleusercontent.com',
   );
 
   // Endpoint untuk autentikasi pengguna (login, daftar, reset password).

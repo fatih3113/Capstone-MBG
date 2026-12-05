@@ -1,7 +1,7 @@
 "use strict";
 // Middleware Validasi Input: memastikan format data yang dikirim oleh pengguna pada payload request (login, register, update profil, simpan scan) sesuai aturan sebelum diproses controller.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validateUpdateProfile = exports.validateRegister = exports.validateLogin = void 0;
+exports.validateUpdateProfile = exports.validateGoogleComplete = exports.validateGoogleAuth = exports.validateRegister = exports.validateLogin = void 0;
 const express_validator_1 = require("express-validator");
 // Daftar nilai alergi makanan yang diizinkan dan diakui oleh sistem.
 const VALID_ALLERGIES = ['kacang', 'telur', 'susu', 'ikan', 'udang', 'gandum', 'kedelai', 'lainnya'];
@@ -40,19 +40,8 @@ exports.validateLogin = [
         .notEmpty()
         .withMessage('Password tidak boleh kosong'),
 ];
-// Validasi formulir registrasi: nama, format email, panjang minimal password, gender, umur, SPPG, dan data alergi.
-exports.validateRegister = [
-    (0, express_validator_1.body)('name')
-        .trim()
-        .isLength({ min: 2, max: 100 })
-        .withMessage('Nama harus antara 2-100 karakter'),
-    (0, express_validator_1.body)('email')
-        .isEmail()
-        .withMessage('Format email tidak valid')
-        .normalizeEmail(),
-    (0, express_validator_1.body)('password')
-        .isLength({ min: 8 })
-        .withMessage('Password minimal 8 karakter'),
+// Aturan validasi profil & lembaga (dipakai bersama oleh register dan completeGoogleProfile).
+const profileFieldsValidators = [
     (0, express_validator_1.body)('gender')
         .optional(EMPTY_OK)
         .isIn(['L', 'P'])
@@ -107,6 +96,44 @@ exports.validateRegister = [
         .isLength({ max: 100 })
         .withMessage('Kota maksimal 100 karakter'),
     ...allergyValidators,
+];
+// Validasi formulir registrasi: nama, format email, panjang minimal password, gender, umur, SPPG, dan data alergi.
+exports.validateRegister = [
+    (0, express_validator_1.body)('name')
+        .trim()
+        .isLength({ min: 2, max: 100 })
+        .withMessage('Nama harus antara 2-100 karakter'),
+    (0, express_validator_1.body)('email')
+        .isEmail()
+        .withMessage('Format email tidak valid')
+        .normalizeEmail(),
+    (0, express_validator_1.body)('password')
+        .isLength({ min: 8 })
+        .withMessage('Password minimal 8 karakter'),
+    ...profileFieldsValidators,
+];
+// Validasi login/register menggunakan Google OAuth token.
+exports.validateGoogleAuth = [
+    (0, express_validator_1.body)('id_token')
+        .isString()
+        .withMessage('Token Google wajib berupa string')
+        .trim()
+        .notEmpty()
+        .withMessage('Token Google wajib diisi'),
+];
+// Validasi kelengkapan data profil setelah login Google.
+exports.validateGoogleComplete = [
+    (0, express_validator_1.body)('name')
+        .trim()
+        .isLength({ min: 2, max: 100 })
+        .withMessage('Nama harus antara 2-100 karakter'),
+    (0, express_validator_1.body)('gender')
+        .isIn(['L', 'P'])
+        .withMessage('Jenis kelamin harus L atau P'),
+    (0, express_validator_1.body)('age')
+        .isInt({ min: 0, max: 100 })
+        .withMessage('Umur harus antara 0-100 tahun'),
+    ...profileFieldsValidators,
 ];
 // Validasi pembaruan profil pengguna: memeriksa format data alergi jika dikirim.
 exports.validateUpdateProfile = [

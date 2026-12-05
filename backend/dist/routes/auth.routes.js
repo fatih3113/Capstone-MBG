@@ -1,13 +1,28 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
+const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const auth_controller_1 = require("../controllers/auth.controller");
 const validation_middleware_1 = require("../middleware/validation.middleware");
 const auth_middleware_1 = require("../middleware/auth.middleware");
 const router = (0, express_1.Router)();
 const controller = new auth_controller_1.AuthController();
+const googleAuthLimiter = (0, express_rate_limit_1.default)({
+    windowMs: 15 * 60 * 1000,
+    max: process.env.NODE_ENV === 'production' ? 30 : 300,
+    message: {
+        success: false,
+        message: 'Terlalu banyak percobaan masuk dengan Google, coba lagi nanti.',
+    },
+    skip: (req) => req.method === 'OPTIONS',
+});
 router.post('/register', validation_middleware_1.validateRegister, controller.register);
 router.post('/login', validation_middleware_1.validateLogin, controller.login);
+router.post('/google', googleAuthLimiter, validation_middleware_1.validateGoogleAuth, controller.googleAuth);
+router.post('/google/complete', auth_middleware_1.authMiddleware, validation_middleware_1.validateGoogleComplete, controller.completeGoogleProfile);
 router.post('/logout', auth_middleware_1.authMiddleware, controller.logout);
 router.post('/forgot-password', controller.forgotPassword);
 router.post('/reset-password', controller.resetPassword);

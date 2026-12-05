@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { JwtRequest } from '../middleware/auth.middleware';
 export declare class AuthController {
     /**
      * POST /auth/register
@@ -8,6 +9,14 @@ export declare class AuthController {
      * POST /auth/login
      */
     login: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+    /**
+     * POST /auth/google — Login / Register otomatis memakai Google ID token
+     */
+    googleAuth: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+    /**
+     * POST /auth/google/complete — Lengkapi Data Diri, Alergi, dan SPPG & Lembaga
+     */
+    completeGoogleProfile: (req: JwtRequest, res: Response, next: NextFunction) => Promise<void>;
     /**
      * POST /auth/logout
      */
