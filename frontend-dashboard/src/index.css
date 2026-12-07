@@ -885,3 +885,5 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 /* Badge extra */
 .badge--info    { background: #e0f2fe; color: #075985; }
 .badge--neutral { background: #f1f5f9; color: #475569; }
+.badge--red     { background: #fee2e2; color: #b91c1c; }
+.badge--gray    { background: #f1f5f9; color: #475569; }

@@ -15,6 +15,7 @@ import InstitutionsPage from '@/pages/institutions';
 import SppgRegionsPage from '@/pages/SppgRegionsPage';
 import SppgVerificationPage from '@/pages/sppg-verification';
 import SppgProfilePage from '@/pages/SppgProfilePage';
+import TrayCheckPage from '@/pages/tray-check';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
 
           {/* Protected — semua halaman di bawah Layout (requires auth) */}
           <Route element={<Layout />}>
+
             {/* Semua role dashboard */}
             <Route index element={<DashboardPage />} />
             <Route path="menu-requests" element={<MenuRequestsPage />} />
@@ -36,6 +38,7 @@ export default function App() {
             <Route path="distribution" element={<DistributionPage />} />
             <Route path="foods" element={<FoodsPage />} />
             <Route path="institutions" element={<InstitutionsPage />} />
+            <Route path="tray-check" element={<TrayCheckPage />} />
 
             {/* Hanya Super Admin */}
             <Route path="sppg" element={<RequireRole role="super"><SppgRegionsPage /></RequireRole>} />

@@ -5,7 +5,7 @@ import { sppgVerificationApi } from '@/api/endpoints';
 import {
   LayoutDashboard, ClipboardList, Star,
   MessageSquare, BarChart3, LogOut, Menu, X, Truck, UtensilsCrossed, Building2, MapPin,
-  UserCheck, Landmark,
+  UserCheck, Landmark, ScanLine,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import '@/styles/brand.css';
@@ -28,6 +28,7 @@ const navItems: NavItem[] = [
   { to: '/nutrition', label: 'Laporan Gizi', icon: BarChart3 },
   { to: '/distribution', label: 'Distribusi MBG', icon: Truck },
   { to: '/foods', label: 'Menu Makanan', icon: UtensilsCrossed },
+  { to: '/tray-check', label: 'Cek Gizi Ompreng', icon: ScanLine },
   { to: '/institutions', label: 'Data Lembaga', icon: Building2 },
   { to: '/sppg', label: 'Wilayah SPPG', icon: MapPin, only: 'super' },
   { to: '/sppg-verification', label: 'Verifikasi Akun SPPG', icon: UserCheck, only: 'super', badge: 'pending' },
