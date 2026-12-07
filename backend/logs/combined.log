@@ -1585,3 +1585,22 @@ Please make sure your database server is running at `localhost:5432`.
 2026-12-07 20:53:04 [info]: Password reset requested for: pwreset_1796651581140@example.com
 2026-12-07 20:53:37 [info]: 🚀 MBG Nutrition API running on port 3000
 2026-12-07 20:53:37 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-07 20:59:16 [info]: Google auth success for userId=9a0b8019-18f4-467e-9314-b27802b8fd76 isNewUser=true
+2026-12-07 20:59:24 [info]: Google auth success for userId=9a0b8019-18f4-467e-9314-b27802b8fd76 isNewUser=false
+2026-12-07 21:00:22 [info]: Google user profile completed: userId=9a0b8019-18f4-467e-9314-b27802b8fd76
+2026-12-07 21:05:56 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-07 21:05:56 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-07 21:08:05 [warn]: [MAILER] SMTP belum dikonfigurasi (SMTP_HOST/SMTP_USER/SMTP_PASS kosong). Email reset password untuk mubarokfatih725@gmail.com tidak dikirim.
+2026-12-07 21:08:05 [info]: Password reset requested for: mubarokfatih725@gmail.com
+2026-12-07 21:15:00 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-07 21:15:00 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-07 21:16:17 [warn]: [MAILER] SMTP belum dikonfigurasi (SMTP_HOST/SMTP_USER/SMTP_PASS kosong). Email reset password untuk mubarokfatih725@gmail.com tidak dikirim.
+2026-12-07 21:16:17 [info]: Password reset requested for: mubarokfatih725@gmail.com
+2026-12-07 21:17:08 [warn]: [MAILER] SMTP belum dikonfigurasi (SMTP_HOST/SMTP_USER/SMTP_PASS kosong). Email reset password untuk mubarokfatih725@gmail.com tidak dikirim.
+2026-12-07 21:17:08 [info]: Password reset requested for: mubarokfatih725@gmail.com
+2026-12-07 21:40:30 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-07 21:40:30 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-07 21:47:41 [info]: [MAILER] Email reset password terkirim ke mubarokfatih725@gmail.com
+2026-12-07 21:47:41 [info]: Password reset requested for: mubarokfatih725@gmail.com
+2026-12-07 21:48:13 [info]: Password reset completed for: mubarokfatih725@gmail.com
+2026-12-07 21:48:26 [info]: User logged in: mubarokfatih725@gmail.com
