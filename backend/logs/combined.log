@@ -1513,3 +1513,15 @@ Please make sure your database server is running at `localhost:5432`.
 2026-12-06 09:18:40 [info]: 🚀 MBG Nutrition API running on port 3000
 2026-12-06 09:18:40 [info]: 📖 API docs: http://localhost:3000/health
 2026-12-06 09:23:59 [info]: User logged in: zakwan@gmail.com
+2026-12-07 19:56:58 [info]: Google auth success for userId=eb47e339-8b31-4475-9179-342ddb42a6f4 isNewUser=true
+2026-12-07 19:56:59 [info]: Google auth success for userId=eb47e339-8b31-4475-9179-342ddb42a6f4 isNewUser=false
+2026-12-07 19:56:59 [info]: Google auth success for userId=eb47e339-8b31-4475-9179-342ddb42a6f4 isNewUser=false
+2026-12-07 19:56:59 [info]: Google user profile completed: userId=eb47e339-8b31-4475-9179-342ddb42a6f4
+2026-12-07 19:56:59 [info]: New user registered: test_1796648218462@example.com
+2026-12-07 19:56:59 [warn]: [REGISTER] Validasi gagal: [{"field":"email","message":"Format email tidak valid","value":"invalid-email"}]
+2026-12-07 19:56:59 [warn]: [REGISTER] Validasi gagal: [{"field":"password","message":"Password minimal 8 karakter","value":"***"}]
+2026-12-07 19:56:59 [info]: New user registered: gtest_1796648218260_manual@example.com
+2026-12-07 19:56:59 [info]: Google auth success for userId=d47e564b-27b0-4b40-9f42-22aa7964ee18 isNewUser=false
+2026-12-07 19:56:59 [info]: User logged in: admin@mbg.test
+2026-12-07 19:57:00 [info]: User logged in: gtest_1796648218260_manual@example.com
+2026-12-07 19:57:00 [warn]: [LOGIN] Validasi gagal: [{"field":"email","message":"Format email tidak valid"}]

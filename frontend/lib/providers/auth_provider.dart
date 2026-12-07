@@ -22,14 +22,20 @@ class AuthProvider extends ChangeNotifier {
   AuthStatus _status = AuthStatus.initial;
   UserModel? _user;
   String? _errorMessage;
+  bool _deferRedirect = false;
 
   AuthStatus get status => _status;
   UserModel? get user => _user;
   String? get errorMessage => _errorMessage;
+  bool get deferRedirect => _deferRedirect;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get isLoading => _status == AuthStatus.loading;
   bool get isProfileComplete => _user?.profileComplete ?? false;
   String get userName => _user?.name ?? 'Pengguna';
+
+  void clearDeferRedirect() {
+    _deferRedirect = false;
+  }
 
   Future<void> checkAuthStatus() async {
     _status = AuthStatus.loading;
@@ -75,13 +81,14 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Login atau register menggunakan akun Google.
-  Future<GoogleLoginOutcome> loginWithGoogle() async {
+  Future<GoogleLoginOutcome> loginWithGoogle({bool deferRedirect = true}) async {
     _status = AuthStatus.loading;
     _errorMessage = null;
     notifyListeners();
 
     final result = await _authService.loginWithGoogle();
     if (result.canceled) {
+      _deferRedirect = false;
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return GoogleLoginOutcome.canceled;
@@ -100,6 +107,7 @@ class AuthProvider extends ChangeNotifier {
         _user = UserModel.fromJson(userData);
         await _authService.cacheUser(_user!);
       }
+      _deferRedirect = deferRedirect;
       _status = AuthStatus.authenticated;
       notifyListeners();
 
@@ -109,6 +117,7 @@ class AuthProvider extends ChangeNotifier {
           : GoogleLoginOutcome.successIncomplete;
     }
 
+    _deferRedirect = false;
     _status = AuthStatus.error;
     _errorMessage = response?.message ?? 'Login dengan Google gagal.';
     notifyListeners();
@@ -213,6 +222,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> logout() async {
     await _authService.logout();
+    _deferRedirect = false;
     _user = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();

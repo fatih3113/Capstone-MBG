@@ -30,7 +30,7 @@ class AppRouter {
       debugLogDiagnostics: true,
       redirect: (ctx, state) {
         final loc = state.matchedLocation;
-        if (loc == '/') return null;
+        if (loc == '/' || authProvider.deferRedirect) return null;
 
         if (authProvider.isAuthenticated) {
           if (!authProvider.isProfileComplete && loc != '/complete-profile') {

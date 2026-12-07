@@ -10,6 +10,7 @@ import '../../providers/auth_provider.dart';
 import '../../shared/widgets/custom_button.dart';
 import '../../shared/widgets/custom_text_field.dart';
 import '../../shared/widgets/app_logo.dart';
+import 'widgets/auth_success_dialog.dart';
 import 'widgets/registration_steps.dart';
 
 class LoginPage extends StatefulWidget {
@@ -125,9 +126,22 @@ class _LoginPageState extends State<LoginPage>
 
     switch (outcome) {
       case GoogleLoginOutcome.successComplete:
-        _showNotif('Login berhasil! Selamat datang 👋', success: true);
+        await showAuthSuccessDialog(
+          context,
+          title: 'Berhasil Masuk dengan Google!',
+          subtitle: 'Selamat datang kembali. Mengalihkan ke Beranda...',
+        );
+        if (!mounted) return;
+        authProvider.clearDeferRedirect();
         context.go('/home');
       case GoogleLoginOutcome.successIncomplete:
+        await showAuthSuccessDialog(
+          context,
+          title: 'Akun Google Terhubung!',
+          subtitle: 'Silakan lengkapi data diri Anda terlebih dahulu...',
+        );
+        if (!mounted) return;
+        authProvider.clearDeferRedirect();
         context.go('/complete-profile');
       case GoogleLoginOutcome.canceled:
         break;
