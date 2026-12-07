@@ -352,6 +352,8 @@ CREATE TABLE public.users (
     password_hash text,
     google_id text,
     auth_provider text DEFAULT 'local'::text NOT NULL,
+    reset_token_hash text,
+    reset_token_expires timestamp(6) with time zone,
     role text DEFAULT 'student'::text NOT NULL,
     school_id text,
     class text,

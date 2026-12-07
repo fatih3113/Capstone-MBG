@@ -71,7 +71,11 @@ Authorization: Bearer {token}
 - **Body:** `name`, `gender` (`L` | `P`), `age`, `sppg_code`, `school_id` atau `new_institution`, `class` (opsional), `allergies`, `allergy_other`, `allergy_filled`.
 - Menggunakan ulang validasi SPPG, lembaga baru, dan alergi dari alur registrasi. Mengembalikan `user` terbaru dan `profile_complete: true`.
 
-### 1.5 Cek SPPG Berdasarkan Kode
+### 1.5 Lupa Password & Reset Password
+- **POST** `/auth/forgot-password` — Body: `{ "email" }`. Mengirim kode verifikasi 6 digit via email SMTP (berlaku 15 menit) untuk akun lokal aktif; membalas pesan netral tanpa membuat token untuk akun Google atau email yang tidak terdaftar.
+- **POST** `/auth/reset-password` — Body: `{ "email", "code", "new_password" }`. Memverifikasi kode 6 digit dan memperbarui password baru.
+
+### 1.6 Cek SPPG Berdasarkan Kode
 - **GET** `/sppg/by-code/:code`
 - Digunakan saat pendaftaran untuk validasi kode SPPG unit pelayanan gizi.
 

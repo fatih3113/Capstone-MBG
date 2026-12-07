@@ -43,6 +43,42 @@ export const validateLogin = [
     .withMessage('Password tidak boleh kosong'),
 ];
 
+// Validasi permintaan lupa password: memastikan email valid.
+export const validateForgotPassword = [
+  body('email')
+    .isEmail()
+    .withMessage('Format email tidak valid')
+    .normalizeEmail(),
+];
+
+// Validasi reset password: email valid, kode 6 digit, dan password baru minimal 8 karakter.
+export const validateResetPassword = [
+  body('email')
+    .isEmail()
+    .withMessage('Format email tidak valid')
+    .normalizeEmail(),
+  body('code')
+    .optional({ nullable: true })
+    .isString()
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Kode reset harus 6 digit angka'),
+  body('token')
+    .optional({ nullable: true })
+    .isString()
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Kode reset harus 6 digit angka'),
+  body('new_password')
+    .optional({ nullable: true })
+    .isLength({ min: 8 })
+    .withMessage('Password baru minimal 8 karakter'),
+  body('password')
+    .optional({ nullable: true })
+    .isLength({ min: 8 })
+    .withMessage('Password baru minimal 8 karakter'),
+];
+
 // Aturan validasi profil & lembaga (dipakai bersama oleh register dan completeGoogleProfile).
 const profileFieldsValidators = [
   body('gender')

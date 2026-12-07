@@ -3,10 +3,12 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { AuthController } from '../controllers/auth.controller';
 import {
+  validateForgotPassword,
   validateGoogleAuth,
   validateGoogleComplete,
   validateLogin,
   validateRegister,
+  validateResetPassword,
 } from '../middleware/validation.middleware';
 import { authMiddleware } from '../middleware/auth.middleware';
 
@@ -23,6 +25,16 @@ const googleAuthLimiter = rateLimit({
   skip: (req) => req.method === 'OPTIONS',
 });
 
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 15 : 200,
+  message: {
+    success: false,
+    message: 'Terlalu banyak permintaan reset password, coba lagi nanti.',
+  },
+  skip: (req) => req.method === 'OPTIONS',
+});
+
 router.post('/register', validateRegister, controller.register);
 
 router.post('/login', validateLogin, controller.login);
@@ -33,8 +45,8 @@ router.post('/google/complete', authMiddleware, validateGoogleComplete, controll
 
 router.post('/logout', authMiddleware, controller.logout);
 
-router.post('/forgot-password', controller.forgotPassword);
+router.post('/forgot-password', passwordResetLimiter, validateForgotPassword, controller.forgotPassword);
 
-router.post('/reset-password', controller.resetPassword);
+router.post('/reset-password', passwordResetLimiter, validateResetPassword, controller.resetPassword);
 
 export default router;

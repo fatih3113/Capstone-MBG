@@ -52,6 +52,8 @@ model User {
   passwordHash      String?              @map("password_hash")
   googleId          String?              @unique @map("google_id")
   authProvider      String               @default("local") @map("auth_provider")
+  resetTokenHash    String?              @map("reset_token_hash")
+  resetTokenExpires DateTime?            @map("reset_token_expires")
   role              String               @default("student")
   schoolId          String?              @map("school_id")
   class_            String?              @map("class")

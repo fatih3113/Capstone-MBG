@@ -207,6 +207,66 @@ class AuthService {
     }
   }
 
+  // ─── LUPA PASSWORD & RESET PASSWORD ──────────────────────────────
+  Future<ApiResponse<void>> forgotPassword({required String email}) async {
+    try {
+      final response = await DioClient.instance.post(
+        ApiConstants.forgotPassword,
+        data: {'email': email.trim()},
+      );
+      return ApiResponse.fromJson(response.data, (_) {});
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return ApiResponse.error(
+          message: 'Gagal terhubung ke server. Periksa koneksi internet Anda.',
+        );
+      }
+      return ApiResponse.error(
+        message:
+            _backendMessage(e) ?? 'Gagal mengirim permintaan reset password.',
+      );
+    } catch (_) {
+      return ApiResponse.error(
+        message: 'Terjadi kesalahan. Silakan coba lagi.',
+      );
+    }
+  }
+
+  Future<ApiResponse<void>> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await DioClient.instance.post(
+        ApiConstants.resetPassword,
+        data: {
+          'email': email.trim(),
+          'code': code.trim(),
+          'new_password': newPassword,
+        },
+      );
+      return ApiResponse.fromJson(response.data, (_) {});
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return ApiResponse.error(
+          message: 'Gagal terhubung ke server. Periksa koneksi internet Anda.',
+        );
+      }
+      return ApiResponse.error(
+        message: _backendMessage(e) ?? 'Gagal mengubah password.',
+      );
+    } catch (_) {
+      return ApiResponse.error(
+        message: 'Terjadi kesalahan. Silakan coba lagi.',
+      );
+    }
+  }
+
   // ─── REGISTER ─────────────────────────────────────────────────────
   Future<ApiResponse<UserModel>> register({
     required String name,

@@ -140,6 +140,8 @@ Buka file `admin-dashboard/index.html` langsung di browser atau gunakan Live Ser
 - `POST /api/v1/auth/register`
 - `POST /api/v1/auth/google`
 - `POST /api/v1/auth/google/complete`
+- `POST /api/v1/auth/forgot-password`
+- `POST /api/v1/auth/reset-password`
 
 ### Scan & Prediksi
 - `POST /api/v1/predictions/classify` — Upload gambar, deteksi makanan

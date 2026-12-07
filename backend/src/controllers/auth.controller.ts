@@ -1,10 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { validationResult } from 'express-validator';
 import { PrismaClient } from '@prisma/client';
 import { ApiResponse } from '../utils/api-response';
 import { logger } from '../utils/logger';
+import { sendPasswordResetEmail } from '../utils/mailer';
 import { parseAllergyInput, allergyDbFields } from '../utils/allergy';
 import { GoogleAuthError, verifyGoogleIdToken } from '../utils/google-auth';
 import {
@@ -430,20 +432,40 @@ export class AuthController {
    */
   forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        res.status(422).json(ApiResponse.validationError(errors.array()));
+        return;
+      }
+
       const { email } = req.body;
-      const neutralMessage = 'Jika email terdaftar, link reset password akan dikirim';
+      const neutralMessage = 'Jika email terdaftar, kode reset password telah dikirim';
 
       if (typeof email !== 'string' || !email.trim()) {
         res.json(ApiResponse.success(null, neutralMessage));
         return;
       }
 
-      const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+      const normalizedEmail = email.trim().toLowerCase();
+      const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
 
-      // Akun Google / tanpa password: balas pesan netral dan jangan membuat token reset
-      if (user && user.passwordHash && user.authProvider !== 'google') {
-        // TODO: Send password reset email via mail service (e.g., Nodemailer + SendGrid)
-        logger.info(`Password reset requested for: ${email}`);
+      // Akun Google / tanpa password / tidak aktif: balas pesan netral dan jangan membuat token reset
+      if (user && user.passwordHash && user.authProvider !== 'google' && user.accountStatus === 'ACTIVE') {
+        const otpCode = crypto.randomInt(100000, 1000000).toString();
+        const resetTokenHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+        const resetTokenExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { resetTokenHash, resetTokenExpires },
+        });
+
+        try {
+          await sendPasswordResetEmail(user.email, user.name, otpCode);
+        } catch (mailError) {
+          logger.error(`[FORGOT-PASSWORD] Gagal mengirim email ke ${user.email}:`, mailError);
+        }
+        logger.info(`Password reset requested for: ${user.email}`);
       }
 
       res.json(ApiResponse.success(null, neutralMessage));
@@ -457,19 +479,75 @@ export class AuthController {
    */
   resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { email } = req.body ?? {};
-      const neutralMessage = 'Jika permintaan valid, password berhasil diubah';
-
-      if (typeof email === 'string' && email.trim()) {
-        const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-        if (!user || !user.passwordHash || user.authProvider === 'google') {
-          res.json(ApiResponse.success(null, neutralMessage));
-          return;
-        }
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        res.status(422).json(ApiResponse.validationError(errors.array()));
+        return;
       }
 
-      // TODO: Verify reset token and update password
-      res.json(ApiResponse.success(null, neutralMessage));
+      const { email, code, token, new_password, password } = req.body ?? {};
+      const otpCode = typeof code === 'string' && code.trim() ? code.trim() : typeof token === 'string' ? token.trim() : '';
+      const newPassword =
+        typeof new_password === 'string' && new_password.length > 0
+          ? new_password
+          : typeof password === 'string'
+            ? password
+            : '';
+
+      if (!otpCode || !newPassword) {
+        res.status(422).json(ApiResponse.error('Kode reset dan password baru wajib diisi', 422));
+        return;
+      }
+
+      const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+      const user = normalizedEmail
+        ? await prisma.user.findUnique({ where: { email: normalizedEmail } })
+        : null;
+
+      if (!user) {
+        res.status(400).json(ApiResponse.error('Kode reset tidak valid atau sudah kedaluwarsa', 400));
+        return;
+      }
+
+      // Akun Google / tanpa password: balas pesan netral dan jangan ubah akun
+      if (!user.passwordHash || user.authProvider === 'google') {
+        res.json(ApiResponse.success(null, 'Jika permintaan valid, password berhasil diubah'));
+        return;
+      }
+
+      if (!user.resetTokenHash || !user.resetTokenExpires) {
+        res.status(400).json(ApiResponse.error('Kode reset tidak valid atau sudah kedaluwarsa', 400));
+        return;
+      }
+
+      if (user.resetTokenExpires.getTime() < Date.now()) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { resetTokenHash: null, resetTokenExpires: null },
+        });
+        res.status(400).json(ApiResponse.error('Kode reset sudah kedaluwarsa. Silakan minta kode baru', 400));
+        return;
+      }
+
+      const providedHash = crypto.createHash('sha256').update(otpCode).digest();
+      const storedHash = Buffer.from(user.resetTokenHash, 'hex');
+      if (providedHash.length !== storedHash.length || !crypto.timingSafeEqual(providedHash, storedHash)) {
+        res.status(400).json(ApiResponse.error('Kode reset tidak valid', 400));
+        return;
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          resetTokenHash: null,
+          resetTokenExpires: null,
+        },
+      });
+
+      logger.info(`Password reset completed for: ${user.email}`);
+      res.json(ApiResponse.success(null, 'Password berhasil diubah. Silakan login dengan password baru Anda'));
     } catch (error) {
       next(error);
     }

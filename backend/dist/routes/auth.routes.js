@@ -19,12 +19,21 @@ const googleAuthLimiter = (0, express_rate_limit_1.default)({
     },
     skip: (req) => req.method === 'OPTIONS',
 });
+const passwordResetLimiter = (0, express_rate_limit_1.default)({
+    windowMs: 15 * 60 * 1000,
+    max: process.env.NODE_ENV === 'production' ? 15 : 200,
+    message: {
+        success: false,
+        message: 'Terlalu banyak permintaan reset password, coba lagi nanti.',
+    },
+    skip: (req) => req.method === 'OPTIONS',
+});
 router.post('/register', validation_middleware_1.validateRegister, controller.register);
 router.post('/login', validation_middleware_1.validateLogin, controller.login);
 router.post('/google', googleAuthLimiter, validation_middleware_1.validateGoogleAuth, controller.googleAuth);
 router.post('/google/complete', auth_middleware_1.authMiddleware, validation_middleware_1.validateGoogleComplete, controller.completeGoogleProfile);
 router.post('/logout', auth_middleware_1.authMiddleware, controller.logout);
-router.post('/forgot-password', controller.forgotPassword);
-router.post('/reset-password', controller.resetPassword);
+router.post('/forgot-password', passwordResetLimiter, validation_middleware_1.validateForgotPassword, controller.forgotPassword);
+router.post('/reset-password', passwordResetLimiter, validation_middleware_1.validateResetPassword, controller.resetPassword);
 exports.default = router;
 //# sourceMappingURL=auth.routes.js.map
