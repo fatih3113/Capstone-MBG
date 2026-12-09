@@ -1684,3 +1684,5 @@ Please make sure your database server is running at `localhost:5432`.
 2026-12-09 14:08:18 [info]: User logged in: pwreset_1796800096027@example.com
 2026-12-09 14:08:18 [info]: Password reset requested for: pwreset_1796800096027@example.com
 2026-12-09 14:10:25 [info]: User logged in: tih@gmail.com
+2026-12-09 14:11:44 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-09 14:11:44 [info]: 📖 API docs: http://localhost:3000/health
