@@ -83,6 +83,36 @@ class ReportService {
     }
   }
 
+  /// Mengambil daftar usulan menu populer untuk voting ("Ikut Usulkan").
+  Future<ApiResponse<List<PopularMenuProposalModel>>>
+      getGroupedMenuRequests() async {
+    if (_useMock) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return ApiResponse.success(data: const [
+        PopularMenuProposalModel(
+            menuName: 'Soto Ayam', count: 12, votedByMe: false),
+        PopularMenuProposalModel(
+            menuName: 'Ayam Teriyaki', count: 8, votedByMe: true),
+      ]);
+    }
+
+    try {
+      final response =
+          await DioClient.instance.get(ApiConstants.menuRequestsGrouped);
+      return ApiResponse.fromJson(
+        response.data,
+        (data) => (data as List)
+            .map((e) =>
+                PopularMenuProposalModel.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+    } catch (e) {
+      return ApiResponse.error(
+        message: _backendError(e, 'Gagal memuat daftar voting usulan menu.'),
+      );
+    }
+  }
+
   // ═══════════════════════════════════════════════
   // FOOD RATINGS
   // ═══════════════════════════════════════════════

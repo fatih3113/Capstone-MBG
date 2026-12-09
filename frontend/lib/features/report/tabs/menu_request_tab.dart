@@ -24,14 +24,17 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
   final _formKey = GlobalKey<FormState>();
 
   List<MenuRequestModel> _myRequests = [];
+  List<PopularMenuProposalModel> _popularProposals = [];
   bool _isLoading = false;
+  bool _loadingPopular = false;
   bool _isSubmitting = false;
+  String? _votingMenuName;
 
   @override
   void initState() {
     super.initState();
-    // Memuat daftar riwayat usulan menu yang pernah diajukan pengguna saat tab dibuka.
-    _loadMyRequests();
+    // Memuat riwayat usulan pengguna dan daftar voting usulan populer saat tab dibuka.
+    _loadAll();
   }
 
   @override
@@ -40,6 +43,13 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
     _menuNameController.dispose();
     _reasonController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadAll() async {
+    await Future.wait([
+      _loadMyRequests(),
+      _loadPopularProposals(),
+    ]);
   }
 
   // Mengambil data usulan menu milik pengguna dari ReportService.
@@ -51,6 +61,48 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
         _myRequests = result.data ?? [];
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _loadPopularProposals() async {
+    setState(() => _loadingPopular = true);
+    final result = await _service.getGroupedMenuRequests();
+    if (mounted) {
+      setState(() {
+        _popularProposals = result.data ?? [];
+        _loadingPopular = false;
+      });
+    }
+  }
+
+  Future<void> _voteForMenu(String menuName) async {
+    if (_votingMenuName != null || _weeklyQuotaRemaining == 0) return;
+    setState(() => _votingMenuName = menuName);
+
+    final result = await _service.submitMenuRequest(
+      menuName: menuName,
+      reason: 'Mendukung usulan menu populer',
+    );
+
+    if (!mounted) return;
+    setState(() => _votingMenuName = null);
+
+    if (result.success) {
+      await _loadAll();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Berhasil mendukung usulan "$menuName"'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -73,7 +125,7 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
     if (result.success) {
       _menuNameController.clear();
       _reasonController.clear();
-      _loadMyRequests();
+      _loadAll();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.message),
@@ -92,18 +144,208 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
 
   @override
   Widget build(BuildContext context) {
-    // SingleChildScrollView: memastikan form pengajuan dan daftar riwayat usulan dapat digulir bebas.
-    return SingleChildScrollView(
+    // RefreshIndicator + SingleChildScrollView: memuat ulang daftar voting dan riwayat usulan.
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Daftar voting usulan populer dari siswa lain di SPPG yang sama
+            _buildVotingSection(),
+            const SizedBox(height: 20),
+
+            // Kartu formulir input nama menu baru dan alasan usulan
+            _buildForm(),
+            const SizedBox(height: 24),
+
+            // Bagian daftar riwayat usulan menu yang pernah diajukan
+            _buildHistorySection(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVotingSection() {
+    final remaining = _weeklyQuotaRemaining;
+
+    return Container(
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Kartu formulir input nama menu dan alasan usulan
-          _buildForm(),
-          const SizedBox(height: 24),
-
-          // Bagian daftar riwayat usulan menu yang pernah diajukan
-          _buildHistorySection(),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLighter,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.how_to_vote_rounded,
+                    color: AppColors.primary, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Voting Usulan Populer',
+                      style: AppTextStyles.titleMedium
+                          .copyWith(color: AppColors.primary),
+                    ),
+                    Text(
+                      'Dukung usulan teman agar lebih cepat diproses SPPG',
+                      style: AppTextStyles.caption
+                          .copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+                onPressed: _loadingPopular ? null : _loadPopularProposals,
+                tooltip: 'Segarkan daftar voting',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_loadingPopular)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_popularProposals.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Belum ada usulan menu di SPPG Anda. Jadilah yang pertama mengusulkan di bawah!',
+                style: AppTextStyles.bodySmall
+                    .copyWith(color: AppColors.textSecondary),
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _popularProposals.length > 8
+                  ? 8
+                  : _popularProposals.length,
+              separatorBuilder: (_, __) => const Divider(height: 16),
+              itemBuilder: (_, idx) {
+                final item = _popularProposals[idx];
+                final isVoting = _votingMenuName == item.menuName;
+                return Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: idx < 3
+                            ? AppColors.primary.withValues(alpha: 0.12)
+                            : AppColors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${idx + 1}',
+                        style: AppTextStyles.labelMedium.copyWith(
+                          color: idx < 3
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.menuName,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${item.count} dukungan siswa',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (item.votedByMe)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.check_rounded,
+                                size: 15, color: AppColors.success),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Didukung',
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.success,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: (isVoting ||
+                                _votingMenuName != null ||
+                                remaining == 0)
+                            ? null
+                            : () => _voteForMenu(item.menuName),
+                        icon: isVoting
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.thumb_up_alt_outlined, size: 15),
+                        label: const Text('Ikut Usulkan'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.primary),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
         ],
       ),
     );

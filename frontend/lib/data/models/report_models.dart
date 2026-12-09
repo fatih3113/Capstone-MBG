@@ -55,6 +55,30 @@ class MenuRequestModel {
   }
 }
 
+/// Ringkasan usulan menu populer untuk fitur voting / "Ikut Usulkan" siswa.
+class PopularMenuProposalModel {
+  final String menuName;
+  final int count;
+  final bool votedByMe;
+
+  const PopularMenuProposalModel({
+    required this.menuName,
+    required this.count,
+    required this.votedByMe,
+  });
+
+  factory PopularMenuProposalModel.fromJson(Map<String, dynamic> json) {
+    final countMap = json['_count'];
+    final fallbackCount =
+        countMap is Map ? (countMap['id'] as num?)?.toInt() ?? 0 : 0;
+    return PopularMenuProposalModel(
+      menuName: json['menuName'] as String? ?? '',
+      count: (json['count'] as num?)?.toInt() ?? fallbackCount,
+      votedByMe: json['votedByMe'] as bool? ?? false,
+    );
+  }
+}
+
 // ─── Food Rating Model ─────────────────────────────────────────────────────
 // FoodRatingModel: menyimpan nilai rating bintang (1-5) dan ulasan singkat siswa untuk suatu menu makanan.
 class FoodRatingModel {

@@ -22,8 +22,9 @@ export declare class MenuRequestController {
      */
     updateStatus: (req: JwtRequest, res: Response, next: NextFunction) => Promise<void>;
     /**
-     * GET /reports/menu-requests/grouped (admin only)
-     * Mengelompokkan usulan menu yang sama/mirip
+     * GET /reports/menu-requests/grouped
+     * Mengelompokkan usulan menu yang sama (case-insensitive) beserta jumlah pengusul
+     * dan status apakah pengguna saat ini sudah ikut mengusulkan (`votedByMe`).
      */
     groupedSummary: (req: JwtRequest, res: Response, next: NextFunction) => Promise<void>;
     /**

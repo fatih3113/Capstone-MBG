@@ -163,18 +163,62 @@ export class MenuRequestController {
   };
 
   /**
-   * GET /reports/menu-requests/grouped (admin only)
-   * Mengelompokkan usulan menu yang sama/mirip
+   * GET /reports/menu-requests/grouped
+   * Mengelompokkan usulan menu yang sama (case-insensitive) beserta jumlah pengusul
+   * dan status apakah pengguna saat ini sudah ikut mengusulkan (`votedByMe`).
    */
   groupedSummary = async (req: JwtRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const grouped = await prisma.menuRequest.groupBy({
-        by: ['menuName'],
-        _count: { id: true },
-        orderBy: { _count: { id: 'desc' } },
-        take: 20,
+      const currentUser = await prisma.user.findUnique({
+        where: { id: req.userId! },
+        select: { role: true, sppgId: true },
       });
-      res.json(ApiResponse.success(grouped));
+
+      const where: Record<string, unknown> = {
+        status: { not: 'rejected' },
+      };
+      if (currentUser?.role === 'student' && currentUser.sppgId) {
+        where.user = { sppgId: currentUser.sppgId };
+      }
+
+      const rows = await prisma.menuRequest.findMany({
+        where,
+        select: { menuName: true, userId: true },
+      });
+
+      const groups = new Map<
+        string,
+        { menuName: string; userIds: Set<string>; total: number }
+      >();
+
+      for (const row of rows) {
+        const cleanName = row.menuName.trim().replace(/\s+/g, ' ');
+        if (!cleanName) continue;
+        const key = cleanName.toLowerCase();
+        const existing = groups.get(key);
+        if (existing) {
+          existing.total += 1;
+          existing.userIds.add(row.userId);
+        } else {
+          groups.set(key, {
+            menuName: cleanName,
+            userIds: new Set([row.userId]),
+            total: 1,
+          });
+        }
+      }
+
+      const result = Array.from(groups.values())
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 20)
+        .map((g) => ({
+          menuName: g.menuName,
+          _count: { id: g.total },
+          count: g.total,
+          votedByMe: g.userIds.has(req.userId!),
+        }));
+
+      res.json(ApiResponse.success(result));
     } catch (error) {
       next(error);
     }
