@@ -1658,3 +1658,29 @@ Please make sure your database server is running at `localhost:5432`.
 2026-12-09 13:22:38 [info]: [MAILER] Email reset password terkirim ke mubarokfatih725@gmail.com
 2026-12-09 13:22:38 [info]: Password reset requested for: mubarokfatih725@gmail.com
 2026-12-09 13:23:37 [info]: User logged in: tih@gmail.com
+2026-12-09 13:36:25 [info]: User logged in: tih@gmail.com
+2026-12-09 13:49:24 [info]: User logged in: mubarokfatih725@gmail.com
+2026-12-09 13:50:34 [info]: User logged in: tih@gmail.com
+2026-12-09 13:54:23 [info]: Google auth success for userId=a7460769-1f48-4525-8b50-46fe2820b94e isNewUser=false
+2026-12-09 14:07:17 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-09 14:07:17 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-09 14:07:46 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-09 14:07:46 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-09 14:08:16 [info]: Google auth success for userId=b7a5b6c9-3c23-4cc6-b658-306d45c5bb9b isNewUser=true
+2026-12-09 14:08:16 [info]: Google auth success for userId=b7a5b6c9-3c23-4cc6-b658-306d45c5bb9b isNewUser=false
+2026-12-09 14:08:16 [info]: Google auth success for userId=b7a5b6c9-3c23-4cc6-b658-306d45c5bb9b isNewUser=false
+2026-12-09 14:08:17 [info]: Google user profile completed: userId=b7a5b6c9-3c23-4cc6-b658-306d45c5bb9b
+2026-12-09 14:08:17 [info]: New user registered: test_1796800096159@example.com
+2026-12-09 14:08:17 [warn]: [REGISTER] Validasi gagal: [{"field":"email","message":"Format email tidak valid","value":"invalid-email"}]
+2026-12-09 14:08:17 [warn]: [REGISTER] Validasi gagal: [{"field":"password","message":"Password minimal 8 karakter","value":"***"}]
+2026-12-09 14:08:17 [info]: New user registered: pwreset_1796800096027@example.com
+2026-12-09 14:08:17 [info]: New user registered: gtest_1796800095742_manual@example.com
+2026-12-09 14:08:17 [info]: Google auth success for userId=b9843cbb-8d98-42b9-8b57-6a47e526885b isNewUser=false
+2026-12-09 14:08:17 [info]: Password reset requested for: pwreset_1796800096027@example.com
+2026-12-09 14:08:17 [info]: User logged in: admin@mbg.test
+2026-12-09 14:08:18 [info]: User logged in: gtest_1796800095742_manual@example.com
+2026-12-09 14:08:18 [info]: Password reset completed for: pwreset_1796800096027@example.com
+2026-12-09 14:08:18 [warn]: [LOGIN] Validasi gagal: [{"field":"email","message":"Format email tidak valid"}]
+2026-12-09 14:08:18 [info]: User logged in: pwreset_1796800096027@example.com
+2026-12-09 14:08:18 [info]: Password reset requested for: pwreset_1796800096027@example.com
+2026-12-09 14:10:25 [info]: User logged in: tih@gmail.com

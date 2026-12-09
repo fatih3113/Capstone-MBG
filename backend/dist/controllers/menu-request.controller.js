@@ -19,9 +19,13 @@ class MenuRequestController {
                     res.status(400).json(api_response_1.ApiResponse.error('Nama menu wajib diisi', 400));
                     return;
                 }
-                // 1. Cek duplikat menu yang masih aktif / sedang diproses oleh siswa yang sama
+                const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+                // 1. Cek duplikat menu aktif dalam 7 hari terakhir oleh siswa yang sama
                 const recentRequests = await prisma.menuRequest.findMany({
-                    where: { userId: req.userId },
+                    where: {
+                        userId: req.userId,
+                        submittedAt: { gte: sevenDaysAgo },
+                    },
                     orderBy: { submittedAt: 'desc' },
                     take: 20,
                 });
@@ -29,11 +33,10 @@ class MenuRequestController {
                 const hasActiveDuplicate = recentRequests.some((r) => r.menuName.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedInput &&
                     r.status !== 'rejected');
                 if (hasActiveDuplicate) {
-                    res.status(400).json(api_response_1.ApiResponse.error(`Kamu sudah mengusulkan "${cleanName}" dan masih dalam proses/tercatat.`, 400));
+                    res.status(400).json(api_response_1.ApiResponse.error(`Kamu sudah mengusulkan "${cleanName}" minggu ini dan masih dalam proses/tercatat.`, 400));
                     return;
                 }
                 // 2. Cek batas kuota mingguan (maksimal 2 usulan dalam 7 hari terakhir)
-                const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
                 const weeklyCount = await prisma.menuRequest.count({
                     where: {
                         userId: req.userId,
@@ -80,9 +83,12 @@ class MenuRequestController {
          */
         this.listAll = async (req, res, next) => {
             try {
-                const { status, search, page = '1', limit = '20' } = req.query;
+                const { status, search, includeExpired, page = '1', limit = '20' } = req.query;
                 const skip = (parseInt(page) - 1) * parseInt(limit);
                 const where = {};
+                if (includeExpired !== 'true') {
+                    where.submittedAt = { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
+                }
                 if (status)
                     where.status = status;
                 if (search) {
@@ -147,8 +153,10 @@ class MenuRequestController {
                     where: { id: req.userId },
                     select: { role: true, sppgId: true },
                 });
+                const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
                 const where = {
                     status: { not: 'rejected' },
+                    submittedAt: { gte: sevenDaysAgo },
                 };
                 if (currentUser?.role === 'student' && currentUser.sppgId) {
                     where.user = { sppgId: currentUser.sppgId };

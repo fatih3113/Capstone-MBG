@@ -22,9 +22,14 @@ export class MenuRequestController {
         return;
       }
 
-      // 1. Cek duplikat menu yang masih aktif / sedang diproses oleh siswa yang sama
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+      // 1. Cek duplikat menu aktif dalam 7 hari terakhir oleh siswa yang sama
       const recentRequests = await prisma.menuRequest.findMany({
-        where: { userId: req.userId! },
+        where: {
+          userId: req.userId!,
+          submittedAt: { gte: sevenDaysAgo },
+        },
         orderBy: { submittedAt: 'desc' },
         take: 20,
       });
@@ -38,7 +43,7 @@ export class MenuRequestController {
       if (hasActiveDuplicate) {
         res.status(400).json(
           ApiResponse.error(
-            `Kamu sudah mengusulkan "${cleanName}" dan masih dalam proses/tercatat.`,
+            `Kamu sudah mengusulkan "${cleanName}" minggu ini dan masih dalam proses/tercatat.`,
             400,
           ),
         );
@@ -46,7 +51,6 @@ export class MenuRequestController {
       }
 
       // 2. Cek batas kuota mingguan (maksimal 2 usulan dalam 7 hari terakhir)
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       const weeklyCount = await prisma.menuRequest.count({
         where: {
           userId: req.userId!,
@@ -101,10 +105,13 @@ export class MenuRequestController {
    */
   listAll = async (req: JwtRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { status, search, page = '1', limit = '20' } = req.query as Record<string, string>;
+      const { status, search, includeExpired, page = '1', limit = '20' } = req.query as Record<string, string>;
       const skip = (parseInt(page) - 1) * parseInt(limit);
 
       const where: any = {};
+      if (includeExpired !== 'true') {
+        where.submittedAt = { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
+      }
       if (status) where.status = status;
       if (search) {
         where.OR = [
@@ -174,8 +181,10 @@ export class MenuRequestController {
         select: { role: true, sppgId: true },
       });
 
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       const where: Record<string, unknown> = {
         status: { not: 'rejected' },
+        submittedAt: { gte: sevenDaysAgo },
       };
       if (currentUser?.role === 'student' && currentUser.sppgId) {
         where.user = { sppgId: currentUser.sppgId };

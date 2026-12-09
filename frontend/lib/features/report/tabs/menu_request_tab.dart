@@ -205,7 +205,7 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
                           .copyWith(color: AppColors.primary),
                     ),
                     Text(
-                      'Dukung usulan teman agar lebih cepat diproses SPPG',
+                      'Dukung usulan teman (berlaku 7 hari) agar lebih cepat diproses SPPG',
                       style: AppTextStyles.caption
                           .copyWith(color: AppColors.textSecondary),
                     ),

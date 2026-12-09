@@ -96,7 +96,7 @@ export default function MenuRequestsPage() {
       <div className="page__header">
         <div>
           <h1 className="page__title">Usulan Menu Siswa</h1>
-          <p className="page__subtitle">Kelompokkan usulan populer dan tindaklanjuti sekaligus agar antrean tetap ringkas</p>
+          <p className="page__subtitle">Usulan aktif 7 hari terakhir — kelompokkan usulan populer dan tindaklanjuti sekaligus agar antrean tetap ringkas</p>
         </div>
         <button id="menu-requests-export-btn" className="btn btn--secondary" onClick={handleExport}>
           <Download size={16} /> Ekspor CSV

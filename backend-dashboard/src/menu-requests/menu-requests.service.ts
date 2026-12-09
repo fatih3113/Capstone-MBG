@@ -34,6 +34,9 @@ export class MenuRequestsService {
         end.setHours(23, 59, 59, 999);
         where.submittedAt.lte = end;
       }
+    } else {
+      // Masa berlaku usulan 7 hari agar antrean dashboard tidak menumpuk
+      where.submittedAt = { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
     }
 
     const [records, total] = await Promise.all([
@@ -59,8 +62,12 @@ export class MenuRequestsService {
   }
 
   async grouped(sppgId?: string) {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const rows = await this.prisma.menuRequest.findMany({
-      where: sppgId ? { user: { sppgId } } : undefined,
+      where: {
+        submittedAt: { gte: sevenDaysAgo },
+        ...(sppgId ? { user: { sppgId } } : {}),
+      },
       select: { menuName: true, status: true },
     });
 
@@ -131,7 +138,8 @@ export class MenuRequestsService {
 
   async bulkUpdateStatus(dto: BulkUpdateStatusDto, sppgId?: string) {
     const targetKey = normalizeMenuKey(dto.menuName);
-    const where: any = {};
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const where: any = { submittedAt: { gte: sevenDaysAgo } };
     if (sppgId) where.user = { sppgId };
     if (dto.onlyPending) where.status = 'received';
 
@@ -199,6 +207,9 @@ export class MenuRequestsService {
         end.setHours(23, 59, 59, 999);
         where.submittedAt.lte = end;
       }
+    } else {
+      // Masa berlaku usulan 7 hari agar antrean dashboard tidak menumpuk
+      where.submittedAt = { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
     }
 
     const records = await this.prisma.menuRequest.findMany({
