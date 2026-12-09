@@ -21,11 +21,19 @@ export default function MenuRequestsPage() {
   const [startDate, setStartDate]     = useState('');
   const [endDate, setEndDate]         = useState('');
 
+  // Filter & pagination tab Ringkasan per Menu
+  const [summarySearch, setSummarySearch] = useState('');
+  const [minVotes, setMinVotes] = useState<number>(1);
+  const [onlyPendingSummary, setOnlyPendingSummary] = useState(false);
+  const [summarySort, setSummarySort] = useState<'votes_desc' | 'name_asc'>('votes_desc');
+  const [summaryPage, setSummaryPage] = useState(1);
+
   // Modal state (satuan atau massal per nama menu)
   const [selectedRequest, setSelectedRequest] = useState<MenuRequest | null>(null);
   const [selectedGroup, setSelectedGroup]     = useState<GroupedMenuRequest | null>(null);
 
   const LIMIT = 15;
+  const SUMMARY_LIMIT = 15;
 
   const load = async () => {
     setIsLoading(true); setError('');
@@ -60,6 +68,28 @@ export default function MenuRequestsPage() {
   };
 
   const totalPages = Math.ceil(total / LIMIT);
+
+  const filteredGrouped = grouped
+    .filter((g) => {
+      if (g.count < minVotes) return false;
+      if (onlyPendingSummary && (g.pendingCount ?? 0) === 0) return false;
+      if (summarySearch.trim()) {
+        return g.menuName.toLowerCase().includes(summarySearch.trim().toLowerCase());
+      }
+      return true;
+    })
+    .sort((a, b) =>
+      summarySort === 'votes_desc'
+        ? b.count - a.count
+        : a.menuName.localeCompare(b.menuName, 'id'),
+    );
+
+  const summaryTotalPages = Math.max(1, Math.ceil(filteredGrouped.length / SUMMARY_LIMIT));
+  const safeSummaryPage = Math.min(summaryPage, summaryTotalPages);
+  const paginatedGrouped = filteredGrouped.slice(
+    (safeSummaryPage - 1) * SUMMARY_LIMIT,
+    safeSummaryPage * SUMMARY_LIMIT,
+  );
 
   return (
     <div className="page">
@@ -116,6 +146,76 @@ export default function MenuRequestsPage() {
         </button>
       </div>
 
+      {activeTab === 'summary' && (
+        <div className="filter-bar">
+          <button
+            type="button"
+            className={`btn btn--sm ${onlyPendingSummary ? 'btn--primary' : 'btn--ghost'}`}
+            onClick={() => {
+              setOnlyPendingSummary((v) => !v);
+              setSummaryPage(1);
+            }}
+          >
+            Perlu Ditinjau
+          </button>
+          <select
+            id="menu-summary-min-votes"
+            className="form-input form-input--sm"
+            value={minVotes}
+            onChange={(e) => {
+              setMinVotes(Number(e.target.value));
+              setSummaryPage(1);
+            }}
+          >
+            <option value={1}>Semua Dukungan (≥ 1)</option>
+            <option value={3}>Minimal 3 Dukungan</option>
+            <option value={5}>Minimal 5 Dukungan</option>
+            <option value={10}>Minimal 10 Dukungan</option>
+          </select>
+          <select
+            id="menu-summary-sort"
+            className="form-input form-input--sm"
+            value={summarySort}
+            onChange={(e) => {
+              setSummarySort(e.target.value as 'votes_desc' | 'name_asc');
+              setSummaryPage(1);
+            }}
+          >
+            <option value="votes_desc">Dukungan Terbanyak</option>
+            <option value="name_asc">Nama Menu (A-Z)</option>
+          </select>
+          <div className="search-box">
+            <Search size={16} />
+            <input
+              id="menu-summary-search"
+              type="text"
+              placeholder="Cari menu usulan..."
+              className="form-input form-input--sm"
+              value={summarySearch}
+              onChange={(e) => {
+                setSummarySearch(e.target.value);
+                setSummaryPage(1);
+              }}
+            />
+          </div>
+          {(minVotes > 1 || onlyPendingSummary || summarySearch || summarySort !== 'votes_desc') && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => {
+                setMinVotes(1);
+                setOnlyPendingSummary(false);
+                setSummarySearch('');
+                setSummarySort('votes_desc');
+                setSummaryPage(1);
+              }}
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+
       {activeTab === 'detail' && (
         <div className="filter-bar">
           <button
@@ -171,6 +271,7 @@ export default function MenuRequestsPage() {
         {isLoading ? (
           <div className="loading-state"><div className="spinner" /></div>
         ) : activeTab === 'summary' ? (
+          <>
           <div className="table-wrapper">
             <table className="data-table">
               <thead>
@@ -183,15 +284,17 @@ export default function MenuRequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {grouped.length === 0 ? (
+                {paginatedGrouped.length === 0 ? (
                   <tr>
                     <td colSpan={5} style={{ textAlign: 'center', color: '#6b7280' }}>
-                      Belum ada usulan menu siswa
+                      {grouped.length === 0
+                        ? 'Belum ada usulan menu siswa'
+                        : 'Tidak ada usulan yang cocok dengan filter'}
                     </td>
                   </tr>
-                ) : grouped.map((g, idx) => (
+                ) : paginatedGrouped.map((g, idx) => (
                   <tr key={g.menuName}>
-                    <td>{idx + 1}</td>
+                    <td>{(safeSummaryPage - 1) * SUMMARY_LIMIT + idx + 1}</td>
                     <td><strong>{g.menuName}</strong></td>
                     <td>
                       <span className="badge badge--info">{g.count} siswa</span>
@@ -238,6 +341,32 @@ export default function MenuRequestsPage() {
               </tbody>
             </table>
           </div>
+          {summaryTotalPages > 1 && (
+            <div className="pagination" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 13, color: '#6b7280' }}>
+                Halaman {safeSummaryPage} dari {summaryTotalPages} ({filteredGrouped.length} menu)
+              </span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  disabled={safeSummaryPage <= 1}
+                  onClick={() => setSummaryPage((p) => Math.max(1, p - 1))}
+                >
+                  Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  disabled={safeSummaryPage >= summaryTotalPages}
+                  onClick={() => setSummaryPage((p) => Math.min(summaryTotalPages, p + 1))}
+                >
+                  Berikutnya
+                </button>
+              </div>
+            </div>
+          )}
+          </>
         ) : (
           <MenuRequestList
             records={records} total={total} page={page} totalPages={totalPages}
