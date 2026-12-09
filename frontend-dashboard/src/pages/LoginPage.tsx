@@ -22,7 +22,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await login(email, password);
-      navigate('/', { replace: true });
+      navigate('/', { replace: true, state: { loginSuccess: true } });
     } catch (err: any) {
       const msg = err?.response?.data?.message ?? 'Login gagal. Periksa email dan password.';
       setError(msg);

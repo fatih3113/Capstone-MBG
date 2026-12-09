@@ -1604,3 +1604,7 @@ Please make sure your database server is running at `localhost:5432`.
 2026-12-07 21:47:41 [info]: Password reset requested for: mubarokfatih725@gmail.com
 2026-12-07 21:48:13 [info]: Password reset completed for: mubarokfatih725@gmail.com
 2026-12-07 21:48:26 [info]: User logged in: mubarokfatih725@gmail.com
+2026-12-08 14:31:21 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-08 14:31:21 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-08 14:48:22 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-08 14:48:22 [info]: 📖 API docs: http://localhost:3000/health
