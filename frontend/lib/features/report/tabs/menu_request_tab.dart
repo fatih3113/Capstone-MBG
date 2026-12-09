@@ -28,6 +28,7 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
   bool _isLoading = false;
   bool _loadingPopular = false;
   bool _isSubmitting = false;
+  bool _showAllProposals = false;
   String? _votingMenuName;
 
   @override
@@ -233,15 +234,19 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
                     .copyWith(color: AppColors.textSecondary),
               ),
             )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _popularProposals.length > 8
-                  ? 8
-                  : _popularProposals.length,
-              separatorBuilder: (_, __) => const Divider(height: 16),
-              itemBuilder: (_, idx) {
+          else ...[
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _showAllProposals || _popularProposals.length <= 3
+                    ? _popularProposals.length
+                    : 3,
+                separatorBuilder: (_, __) => const Divider(height: 16),
+                itemBuilder: (_, idx) {
                 final item = _popularProposals[idx];
                 final isVoting = _votingMenuName == item.menuName;
                 return Row(
@@ -345,7 +350,48 @@ class _MenuRequestTabState extends State<MenuRequestTab> {
                   ],
                 );
               },
+              ),
             ),
+            if (_popularProposals.length > 3) ...[
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () =>
+                    setState(() => _showAllProposals = !_showAllProposals),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceVariant,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.cardBorder),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        _showAllProposals
+                            ? 'Tutup usulan lainnya'
+                            : 'Lihat ${_popularProposals.length - 3} usulan lainnya',
+                        style: AppTextStyles.labelMedium.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        _showAllProposals
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
