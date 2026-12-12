@@ -8,18 +8,18 @@ import MenuRequestList from './MenuRequestList';
 import MenuRequestUpdateStatus from './MenuRequestUpdateStatus';
 
 export default function MenuRequestsPage() {
-  const [records, setRecords]         = useState<MenuRequest[]>([]);
-  const [grouped, setGrouped]         = useState<GroupedMenuRequest[]>([]);
-  const [total, setTotal]             = useState(0);
-  const [page, setPage]               = useState(1);
-  const [isLoading, setIsLoading]     = useState(true);
-  const [error, setError]             = useState('');
-  const [activeTab, setActiveTab]     = useState<'summary' | 'detail'>('summary');
+  const [records, setRecords] = useState<MenuRequest[]>([]);
+  const [grouped, setGrouped] = useState<GroupedMenuRequest[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState<'summary' | 'detail'>('summary');
   const [statusFilter, setStatusFilter] = useState('');
-  const [search, setSearch]           = useState('');
+  const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
-  const [startDate, setStartDate]     = useState('');
-  const [endDate, setEndDate]         = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Filter & pagination tab Ringkasan per Menu
   const [summarySearch, setSummarySearch] = useState('');
@@ -29,7 +29,7 @@ export default function MenuRequestsPage() {
 
   // Modal state (satuan atau massal per nama menu)
   const [selectedRequest, setSelectedRequest] = useState<MenuRequest | null>(null);
-  const [selectedGroup, setSelectedGroup]     = useState<GroupedMenuRequest | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<GroupedMenuRequest | null>(null);
 
   const LIMIT = 15;
   const SUMMARY_LIMIT = 15;
@@ -263,100 +263,100 @@ export default function MenuRequestsPage() {
           <div className="loading-state"><div className="spinner" /></div>
         ) : activeTab === 'summary' ? (
           <>
-          <div className="table-wrapper">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: 52 }}>No</th>
-                  <th>Menu Diusulkan</th>
-                  <th>Total Pengusul</th>
-                  <th>Ringkasan Status</th>
-                  <th style={{ width: 230, textAlign: 'center' }}>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedGrouped.length === 0 ? (
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', color: '#6b7280' }}>
-                      {grouped.length === 0
-                        ? 'Belum ada usulan menu siswa'
-                        : 'Tidak ada usulan yang cocok dengan filter'}
-                    </td>
+                    <th style={{ width: 52 }}>No</th>
+                    <th>Menu Diusulkan</th>
+                    <th>Total Pengusul</th>
+                    <th>Ringkasan Status</th>
+                    <th style={{ width: 230, textAlign: 'center' }}>Aksi</th>
                   </tr>
-                ) : paginatedGrouped.map((g, idx) => (
-                  <tr key={g.menuName}>
-                    <td>{(safeSummaryPage - 1) * SUMMARY_LIMIT + idx + 1}</td>
-                    <td><strong>{g.menuName}</strong></td>
-                    <td>
-                      <span className="badge badge--info">{g.count} siswa</span>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {(g.pendingCount ?? 0) > 0 && (
-                          <span className="badge badge--received">{g.pendingCount} Diterima</span>
-                        )}
-                        {(g.reviewingCount ?? 0) > 0 && (
-                          <span className="badge badge--reviewing">{g.reviewingCount} Ditinjau</span>
-                        )}
-                        {(g.consideredCount ?? 0) > 0 && (
-                          <span className="badge badge--considered">{g.consideredCount} Dipertimbangkan</span>
-                        )}
-                        {(g.approvedCount ?? 0) > 0 && (
-                          <span className="badge badge--approved">{g.approvedCount} Disetujui</span>
-                        )}
-                        {(g.rejectedCount ?? 0) > 0 && (
-                          <span className="badge badge--rejected">{g.rejectedCount} Ditolak</span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--sm"
-                          onClick={() => inspectMenuPengusul(g.menuName)}
-                        >
-                          <Eye size={14} /> Lihat
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--primary btn--sm"
-                          onClick={() => setSelectedGroup(g)}
-                        >
-                          Update Semua
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {summaryTotalPages > 1 && (
-            <div className="pagination" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 13, color: '#6b7280' }}>
-                Halaman {safeSummaryPage} dari {summaryTotalPages} ({visibleGrouped.length} menu)
-              </span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  disabled={safeSummaryPage <= 1}
-                  onClick={() => setSummaryPage((p) => Math.max(1, p - 1))}
-                >
-                  Sebelumnya
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  disabled={safeSummaryPage >= summaryTotalPages}
-                  onClick={() => setSummaryPage((p) => Math.min(summaryTotalPages, p + 1))}
-                >
-                  Berikutnya
-                </button>
-              </div>
+                </thead>
+                <tbody>
+                  {paginatedGrouped.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: 'center', color: '#6b7280' }}>
+                        {grouped.length === 0
+                          ? 'Belum ada usulan menu siswa'
+                          : 'Tidak ada usulan yang cocok dengan filter'}
+                      </td>
+                    </tr>
+                  ) : paginatedGrouped.map((g, idx) => (
+                    <tr key={g.menuName}>
+                      <td>{(safeSummaryPage - 1) * SUMMARY_LIMIT + idx + 1}</td>
+                      <td><strong>{g.menuName}</strong></td>
+                      <td>
+                        <span className="badge badge--info">{g.count} siswa</span>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {(g.pendingCount ?? 0) > 0 && (
+                            <span className="badge badge--received">{g.pendingCount} Diterima</span>
+                          )}
+                          {(g.reviewingCount ?? 0) > 0 && (
+                            <span className="badge badge--reviewing">{g.reviewingCount} Ditinjau</span>
+                          )}
+                          {(g.consideredCount ?? 0) > 0 && (
+                            <span className="badge badge--considered">{g.consideredCount} Dipertimbangkan</span>
+                          )}
+                          {(g.approvedCount ?? 0) > 0 && (
+                            <span className="badge badge--approved">{g.approvedCount} Disetujui</span>
+                          )}
+                          {(g.rejectedCount ?? 0) > 0 && (
+                            <span className="badge badge--rejected">{g.rejectedCount} Ditolak</span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => inspectMenuPengusul(g.menuName)}
+                          >
+                            <Eye size={14} /> Lihat
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            onClick={() => setSelectedGroup(g)}
+                          >
+                            Update Semua
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
+            {summaryTotalPages > 1 && (
+              <div className="pagination" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13, color: '#6b7280' }}>
+                  Halaman {safeSummaryPage} dari {summaryTotalPages} ({visibleGrouped.length} menu)
+                </span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    disabled={safeSummaryPage <= 1}
+                    onClick={() => setSummaryPage((p) => Math.max(1, p - 1))}
+                  >
+                    Sebelumnya
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    disabled={safeSummaryPage >= summaryTotalPages}
+                    onClick={() => setSummaryPage((p) => Math.min(summaryTotalPages, p + 1))}
+                  >
+                    Berikutnya
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <MenuRequestList

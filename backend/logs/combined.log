@@ -1686,3 +1686,22 @@ Please make sure your database server is running at `localhost:5432`.
 2026-12-09 14:10:25 [info]: User logged in: tih@gmail.com
 2026-12-09 14:11:44 [info]: 🚀 MBG Nutrition API running on port 3000
 2026-12-09 14:11:44 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-09 14:19:30 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-09 14:19:30 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-10 08:02:21 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-10 08:02:21 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-10 08:05:44 [info]: Google auth success for userId=c676acc7-d518-4840-b512-83a70f046c4a isNewUser=false
+2026-12-10 08:06:55 [info]: [MAILER] Email reset password terkirim ke mubarokfatih725@gmail.com
+2026-12-10 08:06:55 [info]: Password reset requested for: mubarokfatih725@gmail.com
+2026-12-10 08:22:35 [info]: Google auth success for userId=9a0b8019-18f4-467e-9314-b27802b8fd76 isNewUser=false
+2026-12-10 08:22:56 [info]: [MAILER] Email reset password terkirim ke mubarokfatih725@gmail.com
+2026-12-10 08:22:56 [info]: Password reset requested for: mubarokfatih725@gmail.com
+2026-12-10 08:24:44 [info]: User logged in: tih@gmail.com
+2026-12-10 08:28:05 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-10 08:28:05 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-11 10:23:12 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-11 10:23:12 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-11 10:23:56 [info]: User logged in: tih@gmail.com
+2026-12-11 10:34:30 [info]: User logged in: tih@gmail.com
+2026-12-11 10:37:55 [info]: Google auth success for userId=e0c048f1-b24b-4612-8262-24663a9fbd45 isNewUser=false
+2026-12-11 10:47:28 [info]: New user registered: fatih123@gmail.com
