@@ -10,6 +10,60 @@ export interface SendMailResult {
  * Mengirim email berisi kode OTP 6 digit untuk reset password.
  * Jika konfigurasi SMTP belum diisi, tidak melempar error agar endpoint tetap aman.
  */
+
+export async function sendRegistrationOtpEmail(
+  toEmail: string,
+  userName: string,
+  otpCode: string,
+): Promise<SendMailResult> {
+  const host = process.env.SMTP_HOST?.trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.trim();
+  const port = Number(process.env.SMTP_PORT || 587);
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+  const from = process.env.SMTP_FROM?.trim()
+    || `"MBG Nutrition" <${user || 'no-reply@mbgnutrition.id'}>`;
+
+  if (!host || !user || !pass) {
+    throw new Error('Konfigurasi SMTP belum lengkap');
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    auth: { user, pass },
+  });
+
+  await transporter.sendMail({
+    from,
+    to: toEmail,
+    subject: 'Verifikasi Email Registrasi - MBG Nutrition',
+    text: [
+      `Halo ${userName || 'Pengguna'},`,
+      '',
+      'Terima kasih telah mendaftar di MBG Nutrition.',
+      `Kode verifikasi email Anda: ${otpCode}`,
+      '',
+      'Kode berlaku selama 5 menit.',
+      'Jangan bagikan kode ini kepada siapa pun.',
+    ].join('\n'),
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto">
+        <h2>Verifikasi Email MBG Nutrition</h2>
+        <p>Halo <b>${userName || 'Pengguna'}</b>,</p>
+        <p>Gunakan kode berikut untuk memverifikasi email Anda:</p>
+        <h1 style="letter-spacing:8px;color:#16a34a">${otpCode}</h1>
+        <p>Kode berlaku selama 5 menit.</p>
+      </div>
+    `,
+  });
+
+  logger.info(`[MAILER] OTP registrasi terkirim ke ${toEmail}`);
+  return { sent: true };
+}
+
+
 export async function sendPasswordResetEmail(
   toEmail: string,
   userName: string,
@@ -28,6 +82,8 @@ export async function sendPasswordResetEmail(
     );
     return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
   }
+
+  
 
   const transporter = nodemailer.createTransport({
     host,

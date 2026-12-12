@@ -67,6 +67,10 @@ model User {
   authProvider       String    @default("local") @map("auth_provider")
   resetTokenHash     String?   @map("reset_token_hash")
   resetTokenExpires  DateTime? @map("reset_token_expires")
+  emailVerified      Boolean   @default(true) @map("email_verified")
+  registerOtpHash    String?   @map("register_otp_hash")
+  registerOtpExpires DateTime? @map("register_otp_expires")
+  
   // role: "student" | "admin" | "BGN_ADMIN" | "SPPG_ADMIN"
   role            String   @default("student")
   // account_status: PENDING | ACTIVE | REJECTED
