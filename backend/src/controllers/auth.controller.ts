@@ -6,9 +6,9 @@ import { validationResult } from 'express-validator';
 import { PrismaClient } from '@prisma/client';
 import { ApiResponse } from '../utils/api-response';
 import { logger } from '../utils/logger';
-import { sendPasswordResetEmail } from '../utils/mailer';
 import { parseAllergyInput, allergyDbFields } from '../utils/allergy';
 import { GoogleAuthError, verifyGoogleIdToken } from '../utils/google-auth';
+import { sendPasswordResetEmail, sendRegistrationOtpEmail } from '../utils/mailer';
 import {
   formatAuthUserResponse,
   isProfileComplete,
@@ -85,38 +85,73 @@ export class AuthController {
 
       const passwordHash = await bcrypt.hash(password, 12);
 
-      // Transaksi: resolusi lembaga + pembuatan user
+      // Buat OTP registrasi
+      const otpCode = crypto.randomInt(100000, 1000000).toString();
+      const registerOtpHash = crypto
+        .createHash('sha256')
+        .update(otpCode)
+        .digest('hex');
+
+      const registerOtpExpires = new Date(Date.now() + 5 * 60 * 1000);
+
+      // Buat akun dalam kondisi email belum terverifikasi
       const user = await prisma.$transaction(async (tx) => {
-        const { schoolId: resolvedSchoolId, schoolLevel } = await resolveInstitutionInTx(tx, {
-          school_id,
-          new_institution,
-          resolvedSppgId,
-        });
+        const { schoolId: resolvedSchoolId, schoolLevel } =
+          await resolveInstitutionInTx(tx, {
+            school_id,
+            new_institution,
+            resolvedSppgId,
+          });
 
         return tx.user.create({
           data: {
             name,
-            email,
+            email: email.trim().toLowerCase(),
             passwordHash,
             authProvider: 'local',
+            emailVerified: false,
+            registerOtpHash,
+            registerOtpExpires,
             schoolId: resolvedSchoolId,
             schoolLevel,
             sppgId: resolvedSppgId,
             class_: className,
             gender: gender || undefined,
-            age: age !== undefined && age !== null && age !== '' ? parseInt(age) : null,
+            age: age !== undefined && age !== null && age !== ''
+              ? parseInt(age)
+              : null,
             ...allergyDbFields(allergy),
           },
           select: {
-            id: true, name: true, email: true,
-            class_: true, gender: true, age: true,
-            schoolId: true, schoolLevel: true, createdAt: true,
+            id: true,
+            email: true,
+            name: true,
           },
         });
       });
 
-      logger.info(`New user registered: ${email}`);
-      res.status(201).json(ApiResponse.success(user, 'Registrasi berhasil'));
+      // Kirim OTP. Jika gagal, jangan biarkan akun tidak terverifikasi
+      // tanpa cara menerima kode.
+      try {
+        await sendRegistrationOtpEmail(user.email, user.name, otpCode);
+      } catch (mailError) {
+        await prisma.user.delete({ where: { id: user.id } });
+        logger.error('[REGISTER] Gagal mengirim OTP:', mailError);
+        res.status(500).json(
+          ApiResponse.error('Gagal mengirim OTP. Periksa email atau coba lagi.', 500),
+        );
+        return;
+      }
+
+      logger.info(`Registration OTP sent: ${user.email}`);
+
+      res.status(201).json(
+        ApiResponse.success(
+          { email: user.email },
+          'Registrasi diterima. Silakan periksa email untuk kode OTP.',
+        ),
+      );
+
     } catch (error: any) {
       if (error?.message?.startsWith('VALIDATION:')) {
         const msg = error.message.replace('VALIDATION:', '');
