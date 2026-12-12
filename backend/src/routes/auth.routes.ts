@@ -25,6 +25,16 @@ const googleAuthLimiter = rateLimit({
   skip: (req) => req.method === 'OPTIONS',
 });
 
+const registerOtpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 10 : 100,
+  message: {
+    success: false,
+    message: 'Terlalu banyak percobaan OTP. Coba lagi nanti.',
+  },
+  skip: (req) => req.method === 'OPTIONS',
+});
+
 const passwordResetLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'production' ? 15 : 200,
@@ -37,6 +47,13 @@ const passwordResetLimiter = rateLimit({
 
 router.post('/register', validateRegister, controller.register);
 
+router.post('/verify-register', controller.verifyRegister);
+router.post(
+  '/verify-register',
+  registerOtpLimiter,
+  controller.verifyRegister,
+);
+
 router.post('/login', validateLogin, controller.login);
 
 router.post('/google', googleAuthLimiter, validateGoogleAuth, controller.googleAuth);
@@ -48,5 +65,6 @@ router.post('/logout', authMiddleware, controller.logout);
 router.post('/forgot-password', passwordResetLimiter, validateForgotPassword, controller.forgotPassword);
 
 router.post('/reset-password', passwordResetLimiter, validateResetPassword, controller.resetPassword);
+
 
 export default router;

@@ -40,6 +40,102 @@ const logValidationErrors = (label: string, errors: any[]) => {
 };
 
 export class AuthController {
+  /**
+   * POST /auth/verify-register
+   */
+  verifyRegister = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const { email, code } = req.body;
+
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const otpCode = String(code || '').trim();
+
+      if (!normalizedEmail || !/^\d{6}$/.test(otpCode)) {
+        res.status(422).json(
+          ApiResponse.error('Email dan OTP 6 digit wajib diisi', 422),
+        );
+        return;
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      if (!user || user.authProvider !== 'local') {
+        res.status(400).json(
+          ApiResponse.error('Kode OTP tidak valid', 400),
+        );
+        return;
+      }
+
+      if (user.emailVerified) {
+        res.json(
+          ApiResponse.success(null, 'Email sudah terverifikasi'),
+        );
+        return;
+      }
+
+      if (!user.registerOtpHash || !user.registerOtpExpires) {
+        res.status(400).json(
+          ApiResponse.error('OTP tidak ditemukan. Silakan daftar ulang.', 400),
+        );
+        return;
+      }
+
+      if (user.registerOtpExpires.getTime() < Date.now()) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            registerOtpHash: null,
+            registerOtpExpires: null,
+          },
+        });
+
+        res.status(400).json(
+          ApiResponse.error('OTP sudah kedaluwarsa. Silakan daftar ulang.', 400),
+        );
+        return;
+      }
+
+      const providedHash = crypto
+        .createHash('sha256')
+        .update(otpCode)
+        .digest();
+
+      const storedHash = Buffer.from(user.registerOtpHash, 'hex');
+
+      if (
+        providedHash.length !== storedHash.length ||
+        !crypto.timingSafeEqual(providedHash, storedHash)
+      ) {
+        res.status(400).json(
+          ApiResponse.error('Kode OTP salah', 400),
+        );
+        return;
+      }
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          emailVerified: true,
+          registerOtpHash: null,
+          registerOtpExpires: null,
+        },
+      });
+
+      logger.info(`[REGISTER] Email terverifikasi: ${user.email}`);
+
+      res.json(
+        ApiResponse.success(null, 'Email berhasil diverifikasi. Silakan login.'),
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
 
   /**
    * POST /auth/register
@@ -81,6 +177,7 @@ export class AuthController {
         res.status(422).json(ApiResponse.error(sppgRes.message, 422));
         return;
       }
+
       const resolvedSppgId = sppgRes.sppgId;
 
       const passwordHash = await bcrypt.hash(password, 12);
@@ -151,7 +248,6 @@ export class AuthController {
           'Registrasi diterima. Silakan periksa email untuk kode OTP.',
         ),
       );
-
     } catch (error: any) {
       if (error?.message?.startsWith('VALIDATION:')) {
         const msg = error.message.replace('VALIDATION:', '');
@@ -207,6 +303,18 @@ export class AuthController {
       const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
       if (!isPasswordValid) {
         res.status(401).json(ApiResponse.error('Email atau password salah', 401));
+        return;
+      }
+
+      // Register manual wajib memverifikasi email sebelum dapat login.
+      // Akun Google tidak melewati pengecekan ini karena email diverifikasi oleh Google.
+      if (user.authProvider === 'local' && !user.emailVerified) {
+        res.status(403).json(
+          ApiResponse.error(
+            'Email belum diverifikasi. Silakan masukkan kode OTP terlebih dahulu.',
+            403,
+          ),
+        );
         return;
       }
 
