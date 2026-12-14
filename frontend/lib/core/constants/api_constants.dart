@@ -43,6 +43,7 @@ class ApiConstants {
   static const String refreshToken = '/auth/refresh-token';
   static const String forgotPassword = '/auth/forgot-password';
   static const String resetPassword = '/auth/reset-password';
+  static const String verifyRegister = '/auth/verify-register';
 
   // Endpoint manajemen profil pengguna.
   static const String users = '/users';

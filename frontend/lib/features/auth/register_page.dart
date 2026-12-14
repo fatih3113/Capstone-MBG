@@ -37,6 +37,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
   String? _step1ServerError;
+  bool _waitingEmailVerification = false;
 
   // ── Langkah 2: Data Diri ──────────────────────────────────────────
   final _step2Key = GlobalKey<FormState>();
@@ -103,6 +104,137 @@ class _RegisterPageState extends State<RegisterPage> {
       );
     } else {
       context.pop();
+    }
+  }
+
+  Future<bool> _showRegisterOtpDialog() async {
+    final otpController = TextEditingController();
+    bool isVerifying = false;
+    String? errorMessage;
+
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Verifikasi Email'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Kode OTP telah dikirim ke email Anda. '
+                    'Masukkan kode 6 digit untuk mengaktifkan akun.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: otpController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: InputDecoration(
+                      labelText: 'Kode OTP',
+                      border: const OutlineInputBorder(),
+                      errorText: errorMessage,
+                      counterText: '',
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isVerifying
+                      ? null
+                      : () => Navigator.pop(dialogContext, false),
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  onPressed: isVerifying
+                      ? null
+                      : () async {
+                          final code = otpController.text.trim();
+
+                          if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+                            setDialogState(() {
+                              errorMessage = 'Masukkan OTP 6 digit';
+                            });
+                            return;
+                          }
+
+                          setDialogState(() {
+                            isVerifying = true;
+                            errorMessage = null;
+                          });
+
+                          try {
+                            await DioClient.instance.post(
+                              ApiConstants.verifyRegister,
+                              data: {
+                                'email': _emailCtrl.text.trim(),
+                                'code': code,
+                              },
+                            );
+
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext, true);
+                            }
+                          } on DioException catch (e) {
+                            final data = e.response?.data;
+                            final message = data is Map
+                                ? data['message']?.toString()
+                                : null;
+
+                            setDialogState(() {
+                              isVerifying = false;
+                              errorMessage =
+                                  message ?? 'Verifikasi OTP gagal';
+                            });
+                          } catch (_) {
+                            setDialogState(() {
+                              isVerifying = false;
+                              errorMessage = 'Terjadi kesalahan';
+                            });
+                          }
+                        },
+                  child: isVerifying
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('Verifikasi'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    otpController.dispose();
+    return result == true;
+  }
+
+
+  Future<void> _finishEmailVerification() async {
+    final verified = await _showRegisterOtpDialog();
+    if (!mounted) return;
+
+    if (verified) {
+      setState(() => _waitingEmailVerification = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Email berhasil diverifikasi. Silakan login.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      context.pop();
+    } else {
+      _showError(
+        'Verifikasi belum selesai. Masukkan kode OTP dari email untuk melanjutkan.',
+      );
     }
   }
 
@@ -258,13 +390,10 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Registrasi berhasil! Silakan login.'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      context.pop();
+      // Backend membuat akun dalam status emailVerified=false dan mengirim OTP.
+      // Jangan anggap registrasi selesai sebelum OTP berhasil diverifikasi.
+      setState(() => _waitingEmailVerification = true);
+      await _finishEmailVerification();
     } else {
       final err = authProvider.errorMessage ?? 'Registrasi gagal';
       // Jika email duplikat → kembali ke langkah 1
@@ -377,9 +506,15 @@ class _RegisterPageState extends State<RegisterPage> {
               child: _currentStep < _totalSteps - 1
                   ? CustomButton(label: 'Lanjut', onPressed: _nextStep)
                   : CustomButton(
-                      label: 'Daftar',
+                      label: _waitingEmailVerification
+                          ? 'Verifikasi Email'
+                          : 'Daftar',
                       isLoading: isLoading,
-                      onPressed: isLoading ? null : _handleRegister,
+                      onPressed: isLoading
+                          ? null
+                          : (_waitingEmailVerification
+                              ? _finishEmailVerification
+                              : _handleRegister),
                     ),
             ),
           ],

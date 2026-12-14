@@ -1705,3 +1705,8 @@ Please make sure your database server is running at `localhost:5432`.
 2026-12-11 10:34:30 [info]: User logged in: tih@gmail.com
 2026-12-11 10:37:55 [info]: Google auth success for userId=e0c048f1-b24b-4612-8262-24663a9fbd45 isNewUser=false
 2026-12-11 10:47:28 [info]: New user registered: fatih123@gmail.com
+2026-12-12 20:14:09 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-12 20:14:09 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-14 14:25:07 [info]: 🚀 MBG Nutrition API running on port 3000
+2026-12-14 14:25:07 [info]: 📖 API docs: http://localhost:3000/health
+2026-12-14 14:34:23 [info]: User logged in: tih@gmail.com
