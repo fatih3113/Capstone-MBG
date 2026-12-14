@@ -4,6 +4,7 @@
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
@@ -11,6 +12,7 @@ import '../../core/network/dio_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/validators.dart';
+import '../../data/services/auth_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../shared/widgets/allergy_selector.dart';
 import '../../shared/widgets/app_logo.dart';
@@ -34,10 +36,16 @@ class _RegisterPageState extends State<RegisterPage> {
   // ── Langkah 1: Akun ──────────────────────────────────────────────
   final _step1Key = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
+  final _otpAuthService = AuthService();
   String? _step1ServerError;
-  bool _waitingEmailVerification = false;
+  String? _otpToken;
+  String? _verificationToken;
+  String? _verifiedEmail;
+  bool _sendingOtp = false;
+  bool _verifyingOtp = false;
 
   // ── Langkah 2: Data Diri ──────────────────────────────────────────
   final _step2Key = GlobalKey<FormState>();
@@ -66,9 +74,34 @@ class _RegisterPageState extends State<RegisterPage> {
   final _instCityCtrl = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _emailCtrl.addListener(_onEmailChanged);
+  }
+
+  void _onEmailChanged() {
+    final current = _emailCtrl.text.trim().toLowerCase();
+    if (_verifiedEmail != null && current != _verifiedEmail) {
+      setState(() {
+        _verifiedEmail = null;
+        _verificationToken = null;
+        _otpToken = null;
+        _otpCtrl.clear();
+      });
+    } else if (_otpToken != null && _verifiedEmail == null) {
+      setState(() {
+        _otpToken = null;
+        _otpCtrl.clear();
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    _emailCtrl.removeListener(_onEmailChanged);
     _pageController.dispose();
     _emailCtrl.dispose();
+    _otpCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
     _nameCtrl.dispose();
@@ -84,6 +117,12 @@ class _RegisterPageState extends State<RegisterPage> {
   void _nextStep() {
     final keys = [_step1Key, _step2Key, _step3Key, _step4Key];
     if (!keys[_currentStep].currentState!.validate()) return;
+    if (_currentStep == 0 && _verificationToken == null) {
+      _showError(
+        'Verifikasi email dengan kode OTP terlebih dahulu sebelum melanjutkan.',
+      );
+      return;
+    }
     if (_currentStep < _totalSteps - 1) {
       setState(() => _currentStep++);
       _pageController.animateToPage(
@@ -107,134 +146,80 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
-  Future<bool> _showRegisterOtpDialog() async {
-    final otpController = TextEditingController();
-    bool isVerifying = false;
-    String? errorMessage;
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Verifikasi Email'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Kode OTP telah dikirim ke email Anda. '
-                    'Masukkan kode 6 digit untuk mengaktifkan akun.',
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: otpController,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: InputDecoration(
-                      labelText: 'Kode OTP',
-                      border: const OutlineInputBorder(),
-                      errorText: errorMessage,
-                      counterText: '',
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isVerifying
-                      ? null
-                      : () => Navigator.pop(dialogContext, false),
-                  child: const Text('Batal'),
-                ),
-                ElevatedButton(
-                  onPressed: isVerifying
-                      ? null
-                      : () async {
-                          final code = otpController.text.trim();
-
-                          if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-                            setDialogState(() {
-                              errorMessage = 'Masukkan OTP 6 digit';
-                            });
-                            return;
-                          }
-
-                          setDialogState(() {
-                            isVerifying = true;
-                            errorMessage = null;
-                          });
-
-                          try {
-                            await DioClient.instance.post(
-                              ApiConstants.verifyRegister,
-                              data: {
-                                'email': _emailCtrl.text.trim(),
-                                'code': code,
-                              },
-                            );
-
-                            if (dialogContext.mounted) {
-                              Navigator.pop(dialogContext, true);
-                            }
-                          } on DioException catch (e) {
-                            final data = e.response?.data;
-                            final message = data is Map
-                                ? data['message']?.toString()
-                                : null;
-
-                            setDialogState(() {
-                              isVerifying = false;
-                              errorMessage =
-                                  message ?? 'Verifikasi OTP gagal';
-                            });
-                          } catch (_) {
-                            setDialogState(() {
-                              isVerifying = false;
-                              errorMessage = 'Terjadi kesalahan';
-                            });
-                          }
-                        },
-                  child: isVerifying
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text('Verifikasi'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+  // ── Verifikasi OTP Email di Langkah 1 ─────────────────────────────
+  Future<void> _sendRegisterOtp() async {
+    final emailErr = Validators.email(_emailCtrl.text);
+    if (emailErr != null) {
+      _showError(emailErr);
+      return;
+    }
+    setState(() {
+      _sendingOtp = true;
+      _step1ServerError = null;
+    });
+    final res = await _otpAuthService.sendRegisterOtp(
+      email: _emailCtrl.text.trim(),
     );
-
-    otpController.dispose();
-    return result == true;
-  }
-
-
-  Future<void> _finishEmailVerification() async {
-    final verified = await _showRegisterOtpDialog();
     if (!mounted) return;
+    setState(() => _sendingOtp = false);
 
-    if (verified) {
-      setState(() => _waitingEmailVerification = false);
+    if (res.success && res.data != null) {
+      setState(() {
+        _otpToken = res.data!['otp_token'] as String?;
+        _verificationToken = null;
+        _verifiedEmail = null;
+        _otpCtrl.clear();
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email berhasil diverifikasi. Silakan login.'),
+        SnackBar(
+          content: Text(res.message.isNotEmpty
+              ? res.message
+              : 'Kode OTP telah dikirim ke email Anda.'),
           backgroundColor: AppColors.success,
         ),
       );
-      context.pop();
     } else {
-      _showError(
-        'Verifikasi belum selesai. Masukkan kode OTP dari email untuk melanjutkan.',
+      setState(() => _step1ServerError = res.message);
+      _showError(res.message);
+    }
+  }
+
+  Future<void> _verifyRegisterOtp() async {
+    final code = _otpCtrl.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      _showError('Masukkan kode OTP 6 digit');
+      return;
+    }
+    if (_otpToken == null) {
+      _showError('Silakan kirim kode OTP terlebih dahulu');
+      return;
+    }
+
+    setState(() {
+      _verifyingOtp = true;
+      _step1ServerError = null;
+    });
+    final res = await _otpAuthService.verifyRegisterOtp(
+      email: _emailCtrl.text.trim(),
+      code: code,
+      otpToken: _otpToken!,
+    );
+    if (!mounted) return;
+    setState(() => _verifyingOtp = false);
+
+    if (res.success && res.data != null) {
+      setState(() {
+        _verificationToken = res.data!['verification_token'] as String?;
+        _verifiedEmail = _emailCtrl.text.trim().toLowerCase();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Email berhasil diverifikasi!'),
+          backgroundColor: AppColors.success,
+        ),
       );
+    } else {
+      _showError(res.message);
     }
   }
 
@@ -374,6 +359,7 @@ class _RegisterPageState extends State<RegisterPage> {
       name: _nameCtrl.text.trim(),
       email: _emailCtrl.text.trim(),
       password: _passwordCtrl.text,
+      verificationToken: _verificationToken,
       gender: _selectedGender,
       age: int.tryParse(_ageCtrl.text),
       sppgCode: _foundSppg!.kode,
@@ -390,10 +376,13 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!mounted) return;
 
     if (success) {
-      // Backend membuat akun dalam status emailVerified=false dan mengirim OTP.
-      // Jangan anggap registrasi selesai sebelum OTP berhasil diverifikasi.
-      setState(() => _waitingEmailVerification = true);
-      await _finishEmailVerification();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Registrasi berhasil! Silakan login.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      context.pop();
     } else {
       final err = authProvider.errorMessage ?? 'Registrasi gagal';
       // Jika email duplikat → kembali ke langkah 1
@@ -447,10 +436,17 @@ class _RegisterPageState extends State<RegisterPage> {
                   _Step1Account(
                     formKey: _step1Key,
                     emailCtrl: _emailCtrl,
+                    otpCtrl: _otpCtrl,
                     passwordCtrl: _passwordCtrl,
                     confirmPasswordCtrl: _confirmPasswordCtrl,
                     serverError: _step1ServerError,
                     isLoading: isLoading,
+                    otpSent: _otpToken != null,
+                    emailVerified: _verificationToken != null,
+                    sendingOtp: _sendingOtp,
+                    verifyingOtp: _verifyingOtp,
+                    onSendOtp: _sendRegisterOtp,
+                    onVerifyOtp: _verifyRegisterOtp,
                     onGooglePressed: _handleGoogleRegister,
                   ),
                   ProfileStepForm(
@@ -506,15 +502,9 @@ class _RegisterPageState extends State<RegisterPage> {
               child: _currentStep < _totalSteps - 1
                   ? CustomButton(label: 'Lanjut', onPressed: _nextStep)
                   : CustomButton(
-                      label: _waitingEmailVerification
-                          ? 'Verifikasi Email'
-                          : 'Daftar',
+                      label: 'Daftar',
                       isLoading: isLoading,
-                      onPressed: isLoading
-                          ? null
-                          : (_waitingEmailVerification
-                              ? _finishEmailVerification
-                              : _handleRegister),
+                      onPressed: isLoading ? null : _handleRegister,
                     ),
             ),
           ],
@@ -528,19 +518,33 @@ class _RegisterPageState extends State<RegisterPage> {
 class _Step1Account extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController emailCtrl;
+  final TextEditingController otpCtrl;
   final TextEditingController passwordCtrl;
   final TextEditingController confirmPasswordCtrl;
   final String? serverError;
   final bool isLoading;
+  final bool otpSent;
+  final bool emailVerified;
+  final bool sendingOtp;
+  final bool verifyingOtp;
+  final VoidCallback onSendOtp;
+  final VoidCallback onVerifyOtp;
   final VoidCallback onGooglePressed;
 
   const _Step1Account({
     required this.formKey,
     required this.emailCtrl,
+    required this.otpCtrl,
     required this.passwordCtrl,
     required this.confirmPasswordCtrl,
     this.serverError,
     required this.isLoading,
+    required this.otpSent,
+    required this.emailVerified,
+    required this.sendingOtp,
+    required this.verifyingOtp,
+    required this.onSendOtp,
+    required this.onVerifyOtp,
     required this.onGooglePressed,
   });
 
@@ -580,15 +584,132 @@ class _Step1Account extends StatelessWidget {
                   .copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 20),
-            CustomTextField(
-              label: 'Email',
-              hint: 'email@contoh.com',
-              controller: emailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              prefixIcon: const Icon(Icons.email_outlined,
-                  color: AppColors.textHint, size: 20),
-              validator: Validators.email,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: CustomTextField(
+                    label: 'Email',
+                    hint: 'email@contoh.com',
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    prefixIcon: const Icon(Icons.email_outlined,
+                        color: AppColors.textHint, size: 20),
+                    validator: Validators.email,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (!emailVerified)
+                  SizedBox(
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: sendingOtp ? null : onSendOtp,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: sendingOtp
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              otpSent ? 'Kirim Ulang' : 'Kirim OTP',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                    ),
+                  ),
+              ],
             ),
+            if (emailVerified) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: AppColors.success.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.verified_rounded,
+                        color: AppColors.success, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Email terverifikasi',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (otpSent) ...[
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: otpCtrl,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        labelText: 'Kode OTP (6 Digit)',
+                        hintText: 'Masukkan kode dari email',
+                        counterText: '',
+                        prefixIcon: Icon(Icons.pin_outlined,
+                            color: AppColors.textHint, size: 20),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: verifyingOtp ? null : onVerifyOtp,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: verifyingOtp
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Verifikasi',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             CustomTextField(
               label: 'Password',

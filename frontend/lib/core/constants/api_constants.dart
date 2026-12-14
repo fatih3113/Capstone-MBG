@@ -37,6 +37,8 @@ class ApiConstants {
   // Endpoint untuk autentikasi pengguna (login, daftar, reset password).
   static const String login = '/auth/login';
   static const String register = '/auth/register';
+  static const String registerSendOtp = '/auth/register/send-otp';
+  static const String registerVerifyOtp = '/auth/register/verify-otp';
   static const String authGoogle = '/auth/google';
   static const String authGoogleComplete = '/auth/google/complete';
   static const String logout = '/auth/logout';

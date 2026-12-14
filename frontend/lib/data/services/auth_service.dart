@@ -267,11 +267,83 @@ class AuthService {
     }
   }
 
+  // ─── REGISTER OTP (LANGKAH 1) ─────────────────────────────────────
+  Future<ApiResponse<Map<String, dynamic>>> sendRegisterOtp({
+    required String email,
+  }) async {
+    try {
+      final response = await DioClient.instance.post(
+        ApiConstants.registerSendOtp,
+        data: {'email': email.trim()},
+      );
+      return ApiResponse.fromJson(
+        response.data,
+        (data) => data is Map
+            ? Map<String, dynamic>.from(data)
+            : <String, dynamic>{},
+      );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return ApiResponse.error(
+          message: 'Gagal terhubung ke server. Periksa koneksi internet Anda.',
+        );
+      }
+      return ApiResponse.error(
+        message: _backendMessage(e) ?? 'Gagal mengirim kode OTP.',
+      );
+    } catch (_) {
+      return ApiResponse.error(
+        message: 'Terjadi kesalahan. Silakan coba lagi.',
+      );
+    }
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> verifyRegisterOtp({
+    required String email,
+    required String code,
+    required String otpToken,
+  }) async {
+    try {
+      final response = await DioClient.instance.post(
+        ApiConstants.registerVerifyOtp,
+        data: {
+          'email': email.trim(),
+          'code': code.trim(),
+          'otp_token': otpToken,
+        },
+      );
+      return ApiResponse.fromJson(
+        response.data,
+        (data) => data is Map
+            ? Map<String, dynamic>.from(data)
+            : <String, dynamic>{},
+      );
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return ApiResponse.error(
+          message: 'Gagal terhubung ke server. Periksa koneksi internet Anda.',
+        );
+      }
+      return ApiResponse.error(
+        message: _backendMessage(e) ?? 'Verifikasi kode OTP gagal.',
+      );
+    } catch (_) {
+      return ApiResponse.error(
+        message: 'Terjadi kesalahan. Silakan coba lagi.',
+      );
+    }
+  }
+
   // ─── REGISTER ─────────────────────────────────────────────────────
   Future<ApiResponse<UserModel>> register({
     required String name,
     required String email,
     required String password,
+    String? verificationToken,
     String? schoolId,
     String? sppgId,
     String? sppgCode,
@@ -292,6 +364,8 @@ class AuthService {
           'name': name,
           'email': email,
           'password': password,
+          if (verificationToken != null && verificationToken.isNotEmpty)
+            'verification_token': verificationToken,
           if (schoolId != null) 'school_id': schoolId,
           if (sppgId != null) 'sppg_id': sppgId,
           if (sppgCode != null) 'sppg_code': sppgCode,
