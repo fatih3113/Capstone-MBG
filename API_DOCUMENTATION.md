@@ -50,8 +50,9 @@ Authorization: Bearer {token}
 ## 1. Autentikasi Pengguna & SPPG (Backend Mobile)
 
 ### 1.1 Registrasi Pengguna
-- **POST** `/auth/register`
-- Mendukung registrasi 4 tahap dengan kode SPPG (`sppg_code`), instansi baru (sekolah/posyandu), serta riwayat alergi makanan.
+- **POST** `/auth/register/send-otp` — Body: `{ "email" }`. Mengirim kode OTP 6 digit ke email pada Langkah 1 registrasi dan mengembalikan `otp_token`.
+- **POST** `/auth/register/verify-otp` — Body: `{ "email", "code", "otp_token" }`. Memverifikasi kode OTP 6 digit dan mengembalikan `verification_token`.
+- **POST** `/auth/register` — Mendukung registrasi 4 tahap dengan `verification_token` (dari Langkah 1), kode SPPG (`sppg_code`), instansi baru (sekolah/posyandu), serta riwayat alergi makanan.
 
 ### 1.2 Login Pengguna
 - **POST** `/auth/login`

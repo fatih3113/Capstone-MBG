@@ -8,6 +8,8 @@ import {
   validateGoogleComplete,
   validateLogin,
   validateRegister,
+  validateRegisterSendOtp,
+  validateRegisterVerifyOtp,
   validateResetPassword,
 } from '../middleware/validation.middleware';
 import { authMiddleware } from '../middleware/auth.middleware';
@@ -47,7 +49,20 @@ const passwordResetLimiter = rateLimit({
 
 router.post('/register', validateRegister, controller.register);
 
-router.post('/verify-register', controller.verifyRegister);
+router.post(
+  '/register/send-otp',
+  registerOtpLimiter,
+  validateRegisterSendOtp,
+  controller.sendRegisterOtp,
+);
+
+router.post(
+  '/register/verify-otp',
+  registerOtpLimiter,
+  validateRegisterVerifyOtp,
+  controller.verifyRegisterOtp,
+);
+
 router.post(
   '/verify-register',
   registerOtpLimiter,

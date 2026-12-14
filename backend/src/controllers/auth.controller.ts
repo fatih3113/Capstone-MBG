@@ -8,7 +8,7 @@ import { ApiResponse } from '../utils/api-response';
 import { logger } from '../utils/logger';
 import { parseAllergyInput, allergyDbFields } from '../utils/allergy';
 import { GoogleAuthError, verifyGoogleIdToken } from '../utils/google-auth';
-import { sendPasswordResetEmail, sendRegistrationOtpEmail } from '../utils/mailer';
+import { sendPasswordResetEmail, sendRegisterVerificationEmail, sendRegistrationOtpEmail } from '../utils/mailer';
 import {
   formatAuthUserResponse,
   isProfileComplete,
@@ -40,6 +40,127 @@ const logValidationErrors = (label: string, errors: any[]) => {
 };
 
 export class AuthController {
+  /**
+   * POST /auth/register/send-otp
+   * Mengirim kode OTP 6 digit ke email pada Langkah 1 registrasi sebelum akun dibuat.
+   */
+  sendRegisterOtp = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        res.status(422).json(ApiResponse.validationError(errors.array()));
+        return;
+      }
+
+      const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+      const existingUser = await prisma.user.findUnique({
+        where: { email: normalizedEmail },
+        select: { id: true },
+      });
+      if (existingUser) {
+        res.status(409).json(
+          ApiResponse.error('Email sudah terdaftar. Silakan login atau gunakan email lain.', 409),
+        );
+        return;
+      }
+
+      const otpCode = crypto.randomInt(100000, 1000000).toString();
+      const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+      const otpToken = jwt.sign(
+        { email: normalizedEmail, otpHash, purpose: 'register_otp' },
+        JWT_SECRET,
+        { expiresIn: '10m' },
+      );
+
+      await sendRegisterVerificationEmail(normalizedEmail, otpCode);
+      logger.info(`[REGISTER] OTP dikirim ke ${normalizedEmail}`);
+
+      res.json(
+        ApiResponse.success(
+          { otp_token: otpToken, email: normalizedEmail },
+          'Kode verifikasi OTP telah dikirim ke email Anda',
+        ),
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * POST /auth/register/verify-otp
+   * Memverifikasi kode OTP 6 digit pada Langkah 1 registrasi.
+   */
+  verifyRegisterOtp = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        res.status(422).json(ApiResponse.validationError(errors.array()));
+        return;
+      }
+
+      const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+      const otpCode = String(req.body.code || '').trim();
+      const otpToken = String(req.body.otp_token || '').trim();
+
+      let decoded: { email?: string; otpHash?: string; purpose?: string };
+      try {
+        decoded = jwt.verify(otpToken, JWT_SECRET) as {
+          email?: string;
+          otpHash?: string;
+          purpose?: string;
+        };
+      } catch {
+        res.status(400).json(
+          ApiResponse.error('Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode.', 400),
+        );
+        return;
+      }
+
+      if (
+        decoded.purpose !== 'register_otp' ||
+        decoded.email !== normalizedEmail ||
+        !decoded.otpHash
+      ) {
+        res.status(400).json(ApiResponse.error('Token OTP tidak valid', 400));
+        return;
+      }
+
+      const providedHash = crypto.createHash('sha256').update(otpCode).digest();
+      const storedHash = Buffer.from(decoded.otpHash, 'hex');
+      if (
+        providedHash.length !== storedHash.length ||
+        !crypto.timingSafeEqual(providedHash, storedHash)
+      ) {
+        res.status(400).json(ApiResponse.error('Kode OTP salah', 400));
+        return;
+      }
+
+      const verificationToken = jwt.sign(
+        { email: normalizedEmail, purpose: 'register_verified' },
+        JWT_SECRET,
+        { expiresIn: '30m' },
+      );
+
+      logger.info(`[REGISTER] Email terverifikasi (pra-registrasi): ${normalizedEmail}`);
+      res.json(
+        ApiResponse.success(
+          { verification_token: verificationToken, email: normalizedEmail },
+          'Email berhasil diverifikasi',
+        ),
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
   /**
    * POST /auth/verify-register
    */
@@ -154,7 +275,9 @@ export class AuthController {
         school_id, sppg_id, sppg_code,
         class: className, gender, age,
         new_institution,
+        verification_token,
       } = req.body;
+      const normalizedEmail = String(email || '').trim().toLowerCase();
 
       // Data alergi
       const allergy = parseAllergyInput(req.body);
@@ -182,16 +305,36 @@ export class AuthController {
 
       const passwordHash = await bcrypt.hash(password, 12);
 
-      // Buat OTP registrasi
-      const otpCode = crypto.randomInt(100000, 1000000).toString();
-      const registerOtpHash = crypto
-        .createHash('sha256')
-        .update(otpCode)
-        .digest('hex');
+      let preVerified = false;
+      if (typeof verification_token === 'string' && verification_token.trim()) {
+        try {
+          const decoded = jwt.verify(verification_token.trim(), JWT_SECRET) as {
+            email?: string;
+            purpose?: string;
+          };
+          if (decoded.purpose !== 'register_verified' || decoded.email !== normalizedEmail) {
+            res.status(400).json(
+              ApiResponse.error('Verifikasi email tidak valid. Silakan ulangi verifikasi OTP.', 400),
+            );
+            return;
+          }
+          preVerified = true;
+        } catch {
+          res.status(400).json(
+            ApiResponse.error('Sesi verifikasi email kedaluwarsa. Silakan ulangi verifikasi OTP.', 400),
+          );
+          return;
+        }
+      }
 
-      const registerOtpExpires = new Date(Date.now() + 5 * 60 * 1000);
+      // Buat OTP registrasi hanya jika belum terverifikasi di Langkah 1
+      const otpCode = preVerified ? '' : crypto.randomInt(100000, 1000000).toString();
+      const registerOtpHash = preVerified
+        ? null
+        : crypto.createHash('sha256').update(otpCode).digest('hex');
+      const registerOtpExpires = preVerified ? null : new Date(Date.now() + 5 * 60 * 1000);
 
-      // Buat akun dalam kondisi email belum terverifikasi
+      // Buat akun (sudah terverifikasi jika memakai verification_token dari Langkah 1)
       const user = await prisma.$transaction(async (tx) => {
         const { schoolId: resolvedSchoolId, schoolLevel } =
           await resolveInstitutionInTx(tx, {
@@ -203,10 +346,10 @@ export class AuthController {
         return tx.user.create({
           data: {
             name,
-            email: email.trim().toLowerCase(),
+            email: normalizedEmail,
             passwordHash,
             authProvider: 'local',
-            emailVerified: false,
+            emailVerified: preVerified,
             registerOtpHash,
             registerOtpExpires,
             schoolId: resolvedSchoolId,
@@ -227,6 +370,17 @@ export class AuthController {
         });
       });
 
+      if (preVerified) {
+        logger.info(`New verified user registered: ${user.email}`);
+        res.status(201).json(
+          ApiResponse.success(
+            { id: user.id, name: user.name, email: user.email },
+            'Registrasi berhasil! Silakan login.',
+          ),
+        );
+        return;
+      }
+
       // Kirim OTP. Jika gagal, jangan biarkan akun tidak terverifikasi
       // tanpa cara menerima kode.
       try {
@@ -244,7 +398,7 @@ export class AuthController {
 
       res.status(201).json(
         ApiResponse.success(
-          { email: user.email },
+          { id: user.id, name: user.name, email: user.email },
           'Registrasi diterima. Silakan periksa email untuk kode OTP.',
         ),
       );
@@ -385,7 +539,7 @@ export class AuthController {
           // Tautkan googleId ke akun yang sudah ada (email_verified sudah dipastikan true)
           user = await prisma.user.update({
             where: { id: existingByEmail.id },
-            data: { googleId: googleProfile.googleId },
+            data: { googleId: googleProfile.googleId, emailVerified: true },
             include: userInclude,
           });
         } else {
@@ -396,6 +550,7 @@ export class AuthController {
               email: googleProfile.email,
               googleId: googleProfile.googleId,
               authProvider: 'google',
+              emailVerified: true,
               passwordHash: null,
               role: 'student',
               accountStatus: 'ACTIVE',

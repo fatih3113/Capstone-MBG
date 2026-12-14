@@ -51,6 +51,32 @@ export const validateForgotPassword = [
     .normalizeEmail(),
 ];
 
+// Validasi pengiriman OTP registrasi.
+export const validateRegisterSendOtp = [
+  body('email')
+    .isEmail()
+    .withMessage('Format email tidak valid')
+    .normalizeEmail(),
+];
+
+// Validasi verifikasi OTP registrasi.
+export const validateRegisterVerifyOtp = [
+  body('email')
+    .isEmail()
+    .withMessage('Format email tidak valid')
+    .normalizeEmail(),
+  body('code')
+    .isString()
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Kode OTP harus 6 digit angka'),
+  body('otp_token')
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage('Token OTP tidak valid'),
+];
+
 // Validasi reset password: email valid, kode 6 digit, dan password baru minimal 8 karakter.
 export const validateResetPassword = [
   body('email')

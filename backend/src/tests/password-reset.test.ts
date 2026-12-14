@@ -31,6 +31,11 @@ describe('Forgot & Reset Password API', () => {
         allergy_filled: true,
       });
 
+    await prisma.user.updateMany({
+      where: { email: localEmail },
+      data: { emailVerified: true },
+    });
+
     await prisma.user.create({
       data: {
         name: 'Pengguna Google',
