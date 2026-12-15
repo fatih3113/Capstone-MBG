@@ -8,6 +8,7 @@ import joblib
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from app.rag import generate_rag_answer
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -217,3 +218,41 @@ def predict_status(req: PredictStatusRequest):
         model_available=True,
         catatan=catatan,
     )
+
+
+class ChatMessageItem(BaseModel):
+    role: str = Field(..., description="user | assistant")
+    content: str = Field(..., min_length=1, max_length=2000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    history: Optional[List[ChatMessageItem]] = None
+    user_context: Optional[Dict[str, Any]] = None
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    sources: List[str]
+    retrieval_mode: str
+    model: str
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat_rag(request: ChatRequest):
+    """Chatbot RAG seputar program MBG, AKG, gizi seimbang, dan alergi makanan."""
+    try:
+        history_list = (
+            [{"role": m.role, "content": m.content} for m in request.history]
+            if request.history
+            else None
+        )
+        result = generate_rag_answer(
+            message=request.message,
+            history=history_list,
+            user_context=request.user_context,
+        )
+        return ChatResponse(**result)
+    except Exception as exc:
+        logger.error(f"Error pada /chat RAG: {exc}")
+        raise HTTPException(status_code=503, detail=str(exc))

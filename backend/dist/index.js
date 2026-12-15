@@ -21,6 +21,7 @@ const report_routes_1 = __importDefault(require("./routes/report.routes"));
 const admin_routes_1 = __importDefault(require("./routes/admin.routes"));
 const sppg_routes_1 = __importDefault(require("./routes/sppg.routes"));
 const notification_routes_1 = __importDefault(require("./routes/notification.routes")); // ← BARU
+const chat_routes_1 = __importDefault(require("./routes/chat.routes"));
 const error_middleware_1 = require("./middleware/error.middleware");
 const logger_1 = require("./utils/logger");
 // Memuat variabel konfigurasi dari file .env ke dalam environment Node.js.
@@ -102,6 +103,7 @@ app.use(`${API_PREFIX}/reports`, report_routes_1.default);
 app.use(`${API_PREFIX}/admin`, admin_routes_1.default);
 app.use(`${API_PREFIX}/sppg`, sppg_routes_1.default);
 app.use(`${API_PREFIX}/notifications`, notification_routes_1.default);
+app.use(`${API_PREFIX}/chat`, chat_routes_1.default);
 // ─── 404 HANDLER ─────────────────────────────────────────────────────
 // Menangkap request yang rutenya tidak terdaftar dan memberikan respon error JSON 404.
 app.use('*', (req, res) => {

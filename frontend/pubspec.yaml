@@ -42,6 +42,8 @@ dependencies:
   # Icons
   cupertino_icons: ^1.0.8
   google_sign_in: 6.2.2
+  lottie: ^3.8.2
+  rive: ^0.14.11
 
 dev_dependencies:
   flutter_test:
@@ -58,5 +60,6 @@ flutter:
     - assets/icons/
     - assets/models/
     - assets/data/
+    - assets/animations/
 
   # Fonts served via google_fonts package (no local font files needed)

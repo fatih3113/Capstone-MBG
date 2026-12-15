@@ -1,5 +1,6 @@
 // Halaman Beranda (Home): ringkasan gizi menu MBG hari ini dari admin, pintasan fitur utama, menu MBG hari ini, dan panduan nutrisi.
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../../providers/menu_provider.dart';
 import '../../data/models/mbg_menu_model.dart';
 import '../../data/models/user_model.dart';
 import '../../shared/widgets/user_avatar.dart';
+import '../../shared/widgets/robot_mascot.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -53,6 +55,9 @@ class _HomePageState extends State<HomePage> {
     // Scaffold: kerangka layar beranda dengan warna latar belakang abu-abu terang standar aplikasi.
     return Scaffold(
       backgroundColor: AppColors.background,
+      floatingActionButton: _RobotChatBubbleFab(
+        onTap: () => context.push('/chat'),
+      ),
       // RefreshIndicator: fitur tarik ke bawah (pull-to-refresh) untuk menyegarkan data menu.
       body: RefreshIndicator(
         onRefresh: _loadData,
@@ -698,6 +703,109 @@ class _NutritionGuideCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+class _RobotChatBubbleFab extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _RobotChatBubbleFab({required this.onTap});
+
+  @override
+  State<_RobotChatBubbleFab> createState() => _RobotChatBubbleFabState();
+}
+
+class _RobotChatBubbleFabState extends State<_RobotChatBubbleFab> {
+  static const _prompts = [
+    'Bingung? Tanya sini!',
+    'Cek gizi menu MBG yuk!',
+    'Ada alergi makanan?',
+    'Tanya soal Isi Piringku!',
+  ];
+
+  int _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) {
+        setState(() => _index = (_index + 1) % _prompts.length);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.translate(
+      offset: const Offset(0, 8),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.25),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: Container(
+                key: ValueKey<int>(_index),
+                margin: const EdgeInsets.only(bottom: 0, right: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(14),
+                    topRight: Radius.circular(14),
+                    bottomLeft: Radius.circular(14),
+                    bottomRight: Radius.circular(4),
+                  ),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.35),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.10),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  _prompts[_index],
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const RobotMascotAvatar(
+              size: 72,
+              withBackground: false,
+            ),
+          ],
+        ),
       ),
     );
   }

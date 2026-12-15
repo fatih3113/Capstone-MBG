@@ -98,4 +98,7 @@ class ApiConstants {
   // Endpoint informasi unit SPPG untuk registrasi pengguna.
   static const String sppg = '/sppg';
   static const String sppgRegions = '/sppg/regions';
+
+  // Endpoint chatbot RAG seputar MBG & gizi.
+  static const String chat = '/chat';
 }

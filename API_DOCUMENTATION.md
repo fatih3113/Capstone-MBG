@@ -80,6 +80,12 @@ Authorization: Bearer {token}
 - **GET** `/sppg/by-code/:code`
 - Digunakan saat pendaftaran untuk validasi kode SPPG unit pelayanan gizi.
 
+### 1.7 Chatbot RAG MBG & Gizi
+- **POST** `/chat` *(memerlukan header `Authorization: Bearer {token}`)*
+- **Body:** `{ "message": "...", "history": [{ "role": "user|assistant", "content": "..." }] }`
+- Backend mengambil konteks profil alergi & menu MBG hari ini pengguna, lalu meneruskan ke `ml-service` (`POST /chat`) yang melakukan retrieval vektor (`gemini-embedding-001`) pada knowledge base MBG/AKG/Isi Piringku/Alergi dan menghasilkan jawaban via Gemini (`gemini-3.5-flash-lite`).
+- **Response:** `{ "answer", "sources": [...], "retrieval_mode", "model" }`.
+
 ---
 
 ## 2. Menu MBG & Makanan

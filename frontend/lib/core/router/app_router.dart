@@ -18,6 +18,7 @@ import '../../features/profile/edit_profile_page.dart';
 import '../../features/profile/settings_page.dart';
 import '../../features/report/report_page.dart';
 import '../../features/notifications/notification_page.dart';
+import '../../features/chat/chatbot_page.dart';
 
 // Kelas AppRouter: penyedia fungsi statis pembuat router aplikasi.
 class AppRouter {
@@ -114,6 +115,10 @@ class AppRouter {
         GoRoute(
           path: '/settings',
           builder: (_, __) => const SettingsPage(),
+        ),
+        GoRoute(
+          path: '/chat',
+          builder: (_, __) => const ChatbotPage(),
         ),
       ],
 

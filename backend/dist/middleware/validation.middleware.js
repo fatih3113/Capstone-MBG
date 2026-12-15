@@ -1,7 +1,7 @@
 "use strict";
 // Middleware Validasi Input: memastikan format data yang dikirim oleh pengguna pada payload request (login, register, update profil, simpan scan) sesuai aturan sebelum diproses controller.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validateUpdateProfile = exports.validateGoogleComplete = exports.validateGoogleAuth = exports.validateRegister = exports.validateResetPassword = exports.validateForgotPassword = exports.validateLogin = void 0;
+exports.validateUpdateProfile = exports.validateGoogleComplete = exports.validateGoogleAuth = exports.validateRegister = exports.validateResetPassword = exports.validateRegisterVerifyOtp = exports.validateRegisterSendOtp = exports.validateForgotPassword = exports.validateLogin = void 0;
 const express_validator_1 = require("express-validator");
 // Daftar nilai alergi makanan yang diizinkan dan diakui oleh sistem.
 const VALID_ALLERGIES = ['kacang', 'telur', 'susu', 'ikan', 'udang', 'gandum', 'kedelai', 'lainnya'];
@@ -46,6 +46,30 @@ exports.validateForgotPassword = [
         .isEmail()
         .withMessage('Format email tidak valid')
         .normalizeEmail(),
+];
+// Validasi pengiriman OTP registrasi.
+exports.validateRegisterSendOtp = [
+    (0, express_validator_1.body)('email')
+        .isEmail()
+        .withMessage('Format email tidak valid')
+        .normalizeEmail(),
+];
+// Validasi verifikasi OTP registrasi.
+exports.validateRegisterVerifyOtp = [
+    (0, express_validator_1.body)('email')
+        .isEmail()
+        .withMessage('Format email tidak valid')
+        .normalizeEmail(),
+    (0, express_validator_1.body)('code')
+        .isString()
+        .trim()
+        .matches(/^\d{6}$/)
+        .withMessage('Kode OTP harus 6 digit angka'),
+    (0, express_validator_1.body)('otp_token')
+        .isString()
+        .trim()
+        .notEmpty()
+        .withMessage('Token OTP tidak valid'),
 ];
 // Validasi reset password: email valid, kode 6 digit, dan password baru minimal 8 karakter.
 exports.validateResetPassword = [

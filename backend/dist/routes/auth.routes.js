@@ -19,6 +19,15 @@ const googleAuthLimiter = (0, express_rate_limit_1.default)({
     },
     skip: (req) => req.method === 'OPTIONS',
 });
+const registerOtpLimiter = (0, express_rate_limit_1.default)({
+    windowMs: 15 * 60 * 1000,
+    max: process.env.NODE_ENV === 'production' ? 10 : 100,
+    message: {
+        success: false,
+        message: 'Terlalu banyak percobaan OTP. Coba lagi nanti.',
+    },
+    skip: (req) => req.method === 'OPTIONS',
+});
 const passwordResetLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000,
     max: process.env.NODE_ENV === 'production' ? 15 : 200,
@@ -29,6 +38,9 @@ const passwordResetLimiter = (0, express_rate_limit_1.default)({
     skip: (req) => req.method === 'OPTIONS',
 });
 router.post('/register', validation_middleware_1.validateRegister, controller.register);
+router.post('/register/send-otp', registerOtpLimiter, validation_middleware_1.validateRegisterSendOtp, controller.sendRegisterOtp);
+router.post('/register/verify-otp', registerOtpLimiter, validation_middleware_1.validateRegisterVerifyOtp, controller.verifyRegisterOtp);
+router.post('/verify-register', registerOtpLimiter, controller.verifyRegister);
 router.post('/login', validation_middleware_1.validateLogin, controller.login);
 router.post('/google', googleAuthLimiter, validation_middleware_1.validateGoogleAuth, controller.googleAuth);
 router.post('/google/complete', auth_middleware_1.authMiddleware, validation_middleware_1.validateGoogleComplete, controller.completeGoogleProfile);
