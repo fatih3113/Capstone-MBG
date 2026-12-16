@@ -30,6 +30,7 @@ export interface AuthUser {
 export interface RegisterSppgPayload {
   name: string;
   email: string;
+  verifiedToken: string;
   password: string;
   sppgNama: string;
   provinsi: string;

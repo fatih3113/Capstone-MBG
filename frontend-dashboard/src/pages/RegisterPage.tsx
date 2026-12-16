@@ -1,7 +1,9 @@
-import { useState, FormEvent } from 'react';
+import { useEffect, useState, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, UserPlus, Truck, MessageSquare, BarChart3 } from 'lucide-react';
+import { Eye, EyeOff, UserPlus, Truck, MessageSquare, BarChart3, CheckCircle2 } from 'lucide-react';
 import { authApi } from '@/api/endpoints';
+import RegionCombobox from '@/components/ui/RegionCombobox';
+import { useIndonesiaRegions } from '@/hooks/useIndonesiaRegions';
 import type { RegisterSppgPayload } from '@/types/api.types';
 import '@/styles/brand.css';
 import '@/styles/sppg-access.css';
@@ -21,9 +23,10 @@ const INITIAL: FormState = {
 };
 
 /** Validasi sisi klien (backend tetap memvalidasi ulang). Mengembalikan pesan error atau ''. */
-function validate(f: FormState): string {
+function validate(f: FormState, verifiedToken: string): string {
   if (f.name.trim().length < 3) return 'Nama minimal 3 karakter.';
   if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return 'Format email tidak valid.';
+  if (!verifiedToken) return 'Silakan verifikasi email dengan kode OTP terlebih dahulu.';
   if (f.password.length < 8) return 'Password minimal 8 karakter.';
   if (!/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) {
     return 'Password harus mengandung huruf dan angka.';
@@ -48,19 +51,94 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const [otpToken, setOtpToken] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [verifiedToken, setVerifiedToken] = useState('');
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpInfo, setOtpInfo] = useState('');
+  const [otpError, setOtpError] = useState('');
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setTimeout(() => setOtpCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
+
+  const {
+    provinces, regencies, districts, villages,
+    loadingProv, loadingKab, loadingKec, loadingKel, apiFailed,
+  } = useIndonesiaRegions(form.provinsi, form.kabupatenKota, form.kecamatan);
+
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  const handleEmailChange = (val: string) => {
+    set('email', val);
+    setOtpToken('');
+    setOtpCode('');
+    setVerifiedToken('');
+    setOtpInfo('');
+    setOtpError('');
+  };
+
+  const handleSendOtp = async () => {
+    const email = form.email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setOtpError('Masukkan format email yang valid terlebih dahulu.');
+      return;
+    }
+    setOtpError('');
+    setOtpInfo('');
+    setSendingOtp(true);
+    try {
+      const res = await authApi.sendRegisterOtp(email);
+      setOtpToken(res.data.data.otp_token);
+      setOtpCooldown(60);
+      setOtpInfo(`Kode OTP telah dikirim ke ${res.data.data.email}. Periksa kotak masuk/spam Anda.`);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Gagal mengirim kode OTP.';
+      setOtpError(Array.isArray(msg) ? msg[0] : msg);
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setOtpError('Masukkan 6 digit kode OTP yang dikirim ke email.');
+      return;
+    }
+    setOtpError('');
+    setVerifyingOtp(true);
+    try {
+      const res = await authApi.verifyRegisterOtp(
+        form.email.trim(),
+        otpCode.trim(),
+        otpToken,
+      );
+      setVerifiedToken(res.data.data.verified_token);
+      setOtpInfo('Email berhasil diverifikasi.');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Kode OTP tidak valid.';
+      setOtpError(Array.isArray(msg) ? msg[0] : msg);
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
 
-    const problem = validate(form);
+    const problem = validate(form, verifiedToken);
     if (problem) { setError(problem); return; }
 
     const payload: RegisterSppgPayload = {
       name: form.name.trim(),
       email: form.email.trim(),
+      verifiedToken,
       password: form.password,
       sppgNama: form.sppgNama.trim(),
       provinsi: form.provinsi.trim(),
@@ -127,8 +205,71 @@ export default function RegisterPage() {
               </div>
               <div className="lv2-field reg-full">
                 <label htmlFor="reg-email" className="lv2-label">Email</label>
-                <input id="reg-email" type="email" className="lv2-input lv2-input--plain" value={form.email}
-                  onChange={(e) => set('email', e.target.value)} autoComplete="email" required />
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input id="reg-email" type="email" className="lv2-input lv2-input--plain" style={{ flex: 1 }}
+                    value={form.email} onChange={(e) => handleEmailChange(e.target.value)}
+                    autoComplete="email" required />
+                  {verifiedToken ? (
+                    <span style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 6,
+                      padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 600,
+                      background: '#dcfce7', color: '#15803d', whiteSpace: 'nowrap',
+                    }}>
+                      <CheckCircle2 size={16} /> Terverifikasi
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      style={{ whiteSpace: 'nowrap', height: 42 }}
+                      disabled={sendingOtp || otpCooldown > 0 || !form.email.trim()}
+                      onClick={handleSendOtp}
+                    >
+                      {sendingOtp
+                        ? 'Mengirim...'
+                        : otpCooldown > 0
+                          ? `Kirim Ulang (${otpCooldown}s)`
+                          : otpToken
+                            ? 'Kirim Ulang'
+                            : 'Kirim OTP'}
+                    </button>
+                  )}
+                </div>
+
+                {otpToken && !verifiedToken && (
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="lv2-input lv2-input--plain"
+                      style={{ flex: 1, letterSpacing: 4, fontWeight: 600 }}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Masukkan 6 digit kode OTP"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      style={{ whiteSpace: 'nowrap', height: 42 }}
+                      disabled={verifyingOtp || otpCode.length !== 6}
+                      onClick={handleVerifyOtp}
+                    >
+                      {verifyingOtp ? 'Memeriksa...' : 'Verifikasi OTP'}
+                    </button>
+                  </div>
+                )}
+
+                {otpError && (
+                  <span className="reg-hint" style={{ color: '#dc2626', display: 'block', marginTop: 4 }}>
+                    {otpError}
+                  </span>
+                )}
+                {!otpError && otpInfo && (
+                  <span className="reg-hint" style={{ color: '#15803d', display: 'block', marginTop: 4 }}>
+                    {otpInfo}
+                  </span>
+                )}
               </div>
               <div className="lv2-field">
                 <label htmlFor="reg-password" className="lv2-label">Password</label>
@@ -160,23 +301,93 @@ export default function RegisterPage() {
               </div>
               <div className="lv2-field">
                 <label htmlFor="reg-prov" className="lv2-label">Provinsi</label>
-                <input id="reg-prov" className="lv2-input lv2-input--plain" value={form.provinsi}
-                  onChange={(e) => set('provinsi', e.target.value)} required />
+                {apiFailed && provinces.length === 0 ? (
+                  <input id="reg-prov" className="lv2-input lv2-input--plain" value={form.provinsi}
+                    onChange={(e) => set('provinsi', e.target.value)} required />
+                ) : (
+                  <RegionCombobox
+                    id="reg-prov"
+                    inputClassName="lv2-input lv2-input--plain"
+                    value={form.provinsi}
+                    options={provinces.map((p) => p.name)}
+                    placeholder={loadingProv ? 'Memuat provinsi...' : 'Ketik / pilih Provinsi'}
+                    disabled={loadingProv}
+                    required
+                    onChange={(val) => setForm((p) => ({ ...p, provinsi: val, kabupatenKota: '', kecamatan: '', kelurahanDesa: '' }))}
+                  />
+                )}
               </div>
               <div className="lv2-field">
                 <label htmlFor="reg-kab" className="lv2-label">Kabupaten / Kota</label>
-                <input id="reg-kab" className="lv2-input lv2-input--plain" value={form.kabupatenKota}
-                  onChange={(e) => set('kabupatenKota', e.target.value)} required />
+                {apiFailed && regencies.length === 0 ? (
+                  <input id="reg-kab" className="lv2-input lv2-input--plain" value={form.kabupatenKota}
+                    onChange={(e) => set('kabupatenKota', e.target.value)} required />
+                ) : (
+                  <RegionCombobox
+                    id="reg-kab"
+                    inputClassName="lv2-input lv2-input--plain"
+                    value={form.kabupatenKota}
+                    options={regencies.map((k) => k.name)}
+                    placeholder={
+                      !form.provinsi
+                        ? 'Pilih Provinsi dahulu'
+                        : loadingKab
+                          ? 'Memuat kabupaten/kota...'
+                          : 'Ketik / pilih Kabupaten / Kota'
+                    }
+                    disabled={!form.provinsi || loadingKab}
+                    required
+                    onChange={(val) => setForm((p) => ({ ...p, kabupatenKota: val, kecamatan: '', kelurahanDesa: '' }))}
+                  />
+                )}
               </div>
               <div className="lv2-field">
                 <label htmlFor="reg-kec" className="lv2-label">Kecamatan</label>
-                <input id="reg-kec" className="lv2-input lv2-input--plain" value={form.kecamatan}
-                  onChange={(e) => set('kecamatan', e.target.value)} required />
+                {apiFailed && districts.length === 0 ? (
+                  <input id="reg-kec" className="lv2-input lv2-input--plain" value={form.kecamatan}
+                    onChange={(e) => set('kecamatan', e.target.value)} required />
+                ) : (
+                  <RegionCombobox
+                    id="reg-kec"
+                    inputClassName="lv2-input lv2-input--plain"
+                    value={form.kecamatan}
+                    options={districts.map((d) => d.name)}
+                    placeholder={
+                      !form.kabupatenKota
+                        ? 'Pilih Kabupaten/Kota dahulu'
+                        : loadingKec
+                          ? 'Memuat kecamatan...'
+                          : 'Ketik / pilih Kecamatan'
+                    }
+                    disabled={!form.kabupatenKota || loadingKec}
+                    required
+                    onChange={(val) => setForm((p) => ({ ...p, kecamatan: val, kelurahanDesa: '' }))}
+                  />
+                )}
               </div>
               <div className="lv2-field">
                 <label htmlFor="reg-kel" className="lv2-label">Kelurahan / Desa</label>
-                <input id="reg-kel" className="lv2-input lv2-input--plain" value={form.kelurahanDesa}
-                  onChange={(e) => set('kelurahanDesa', e.target.value)} required />
+                {apiFailed && villages.length === 0 ? (
+                  <input id="reg-kel" className="lv2-input lv2-input--plain" value={form.kelurahanDesa}
+                    onChange={(e) => set('kelurahanDesa', e.target.value)} placeholder="Isi nama kelurahan / desa" required />
+                ) : (
+                  <RegionCombobox
+                    id="reg-kel"
+                    inputClassName="lv2-input lv2-input--plain"
+                    value={form.kelurahanDesa}
+                    options={villages.map((v) => v.name)}
+                    placeholder={
+                      !form.kecamatan
+                        ? 'Pilih Kecamatan dahulu'
+                        : loadingKel
+                          ? 'Memuat kelurahan/desa...'
+                          : 'Ketik / pilih Kelurahan / Desa'
+                    }
+                    disabled={!form.kecamatan || loadingKel}
+                    required
+                    onChange={(val) => set('kelurahanDesa', val)}
+                  />
+                )}
               </div>
               <div className="lv2-field reg-full">
                 <label htmlFor="reg-alamat" className="lv2-label">Alamat Lengkap (opsional)</label>

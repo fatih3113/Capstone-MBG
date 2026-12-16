@@ -29,6 +29,10 @@ export class RegisterSppgDto {
   email: string;
 
   @IsString()
+  @MinLength(10, { message: 'Email harus diverifikasi dengan kode OTP terlebih dahulu' })
+  verifiedToken: string;
+
+  @IsString()
   @MinLength(8, { message: 'Password minimal 8 karakter' })
   @MaxLength(72, { message: 'Password maksimal 72 karakter' })
   @Matches(/^(?=.*[A-Za-z])(?=.*\d).+$/, {

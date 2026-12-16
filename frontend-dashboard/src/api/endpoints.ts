@@ -19,6 +19,16 @@ export const authApi = {
     apiClient.post<{ success: boolean; data: LoginResponse }>('/auth/login', { email, password }),
   profile: () =>
     apiClient.get('/auth/profile'),
+  sendRegisterOtp: (email: string) =>
+    apiClient.post<{ success: boolean; message: string; data: { otp_token: string; email: string } }>(
+      '/auth/register-sppg/send-otp',
+      { email },
+    ),
+  verifyRegisterOtp: (email: string, code: string, otp_token: string) =>
+    apiClient.post<{ success: boolean; message: string; data: { verified_token: string; email: string } }>(
+      '/auth/register-sppg/verify-otp',
+      { email, code, otp_token },
+    ),
   registerSppg: (body: RegisterSppgPayload) =>
     apiClient.post<{ success: boolean; message: string }>('/auth/register-sppg', body),
 };

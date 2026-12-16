@@ -8,6 +8,8 @@ import {
   Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 import { sppgApi } from '@/api/endpoints';
+import RegionCombobox from '@/components/ui/RegionCombobox';
+import { useIndonesiaRegions } from '@/hooks/useIndonesiaRegions';
 import type { SppgItem, SppgRegionSummary, SppgProvinsi } from '@/types/api.types';
 
 // ── Warna chart ────────────────────────────────────────────────────────────
@@ -537,6 +539,13 @@ function SppgFormModal({ mode, initial, onClose, onSuccess }: {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const {
+    provinces, regencies, districts, villages,
+    loadingProv, loadingKab, loadingKec, loadingKel, apiFailed,
+  } = useIndonesiaRegions(form.provinsi, form.kabupatenKota, form.kecamatan);
+
+  const provOptions = provinces.length > 0 ? provinces.map((p) => p.name) : PROVINSI_OPTIONS;
+
   const set = (k: keyof FormState, v: any) => setForm((f) => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -598,26 +607,80 @@ function SppgFormModal({ mode, initial, onClose, onSuccess }: {
               </div>
               <div className="form-group">
                 <label className="form-label">Provinsi *</label>
-                <select className="form-input" value={form.provinsi}
-                  onChange={(e) => set('provinsi', e.target.value)} required>
-                  <option value="">Pilih provinsi</option>
-                  {PROVINSI_OPTIONS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
+                <RegionCombobox
+                  value={form.provinsi}
+                  options={provOptions}
+                  placeholder={loadingProv ? 'Memuat provinsi...' : 'Ketik / pilih provinsi'}
+                  disabled={loadingProv}
+                  required
+                  onChange={(val) => setForm((f) => ({ ...f, provinsi: val, kabupatenKota: '', kecamatan: '', kelurahanDesa: '' }))}
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Kabupaten / Kota *</label>
-                <input className="form-input" value={form.kabupatenKota}
-                  onChange={(e) => set('kabupatenKota', e.target.value)} placeholder="mis. Kota Semarang" required />
+                {apiFailed && regencies.length === 0 ? (
+                  <input className="form-input" value={form.kabupatenKota}
+                    onChange={(e) => set('kabupatenKota', e.target.value)} placeholder="mis. Kota Semarang" required />
+                ) : (
+                  <RegionCombobox
+                    value={form.kabupatenKota}
+                    options={regencies.map((k) => k.name)}
+                    placeholder={
+                      !form.provinsi
+                        ? 'Pilih provinsi dahulu'
+                        : loadingKab
+                          ? 'Memuat kabupaten/kota...'
+                          : 'Ketik / pilih kabupaten / kota'
+                    }
+                    disabled={!form.provinsi || loadingKab}
+                    required
+                    onChange={(val) => setForm((f) => ({ ...f, kabupatenKota: val, kecamatan: '', kelurahanDesa: '' }))}
+                  />
+                )}
               </div>
               <div className="form-group">
                 <label className="form-label">Kecamatan *</label>
-                <input className="form-input" value={form.kecamatan}
-                  onChange={(e) => set('kecamatan', e.target.value)} placeholder="mis. Banyumanik" required />
+                {apiFailed && districts.length === 0 ? (
+                  <input className="form-input" value={form.kecamatan}
+                    onChange={(e) => set('kecamatan', e.target.value)} placeholder="mis. Banyumanik" required />
+                ) : (
+                  <RegionCombobox
+                    value={form.kecamatan}
+                    options={districts.map((d) => d.name)}
+                    placeholder={
+                      !form.kabupatenKota
+                        ? 'Pilih kabupaten/kota dahulu'
+                        : loadingKec
+                          ? 'Memuat kecamatan...'
+                          : 'Ketik / pilih kecamatan'
+                    }
+                    disabled={!form.kabupatenKota || loadingKec}
+                    required
+                    onChange={(val) => setForm((f) => ({ ...f, kecamatan: val, kelurahanDesa: '' }))}
+                  />
+                )}
               </div>
               <div className="form-group">
                 <label className="form-label">Kelurahan / Desa *</label>
-                <input className="form-input" value={form.kelurahanDesa}
-                  onChange={(e) => set('kelurahanDesa', e.target.value)} placeholder="mis. Ngesrep" required />
+                {apiFailed && villages.length === 0 ? (
+                  <input className="form-input" value={form.kelurahanDesa}
+                    onChange={(e) => set('kelurahanDesa', e.target.value)} placeholder="mis. Ngesrep" required />
+                ) : (
+                  <RegionCombobox
+                    value={form.kelurahanDesa}
+                    options={villages.map((v) => v.name)}
+                    placeholder={
+                      !form.kecamatan
+                        ? 'Pilih kecamatan dahulu'
+                        : loadingKel
+                          ? 'Memuat kelurahan/desa...'
+                          : 'Ketik / pilih kelurahan / desa'
+                    }
+                    disabled={!form.kecamatan || loadingKel}
+                    required
+                    onChange={(val) => set('kelurahanDesa', val)}
+                  />
+                )}
               </div>
               <div className="form-group form-group--full">
                 <label className="form-label">Alamat Lengkap</label>

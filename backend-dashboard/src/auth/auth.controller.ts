@@ -10,6 +10,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { SendRegisterSppgOtpDto, VerifyRegisterSppgOtpDto } from './dto/register-otp.dto';
 import { RegisterSppgDto } from './dto/register-sppg.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { AdminRoleGuard } from './guards/admin-role.guard';
@@ -33,6 +34,38 @@ export class AuthController {
       success: true,
       message: 'Login berhasil',
       data: result,
+    };
+  }
+
+  /**
+   * POST /api/v1/auth/register-sppg/send-otp
+   * Mengirim kode OTP 6 digit ke email calon Admin SPPG sebelum pendaftaran.
+   */
+  @Post('register-sppg/send-otp')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 15 * 60 * 1000 } })
+  async sendRegisterSppgOtp(@Body() dto: SendRegisterSppgOtpDto) {
+    const data = await this.authService.sendRegisterSppgOtp(dto);
+    return {
+      success: true,
+      message: 'Kode verifikasi OTP telah dikirim ke email Anda',
+      data,
+    };
+  }
+
+  /**
+   * POST /api/v1/auth/register-sppg/verify-otp
+   * Memverifikasi kode OTP 6 digit untuk email calon Admin SPPG.
+   */
+  @Post('register-sppg/verify-otp')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 15, ttl: 15 * 60 * 1000 } })
+  async verifyRegisterSppgOtp(@Body() dto: VerifyRegisterSppgOtpDto) {
+    const data = await this.authService.verifyRegisterSppgOtp(dto);
+    return {
+      success: true,
+      message: 'Email berhasil diverifikasi',
+      data,
     };
   }
 

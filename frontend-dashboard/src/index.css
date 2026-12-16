@@ -888,3 +888,32 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .badge--neutral { background: #f1f5f9; color: #475569; }
 .badge--red     { background: #fee2e2; color: #b91c1c; }
 .badge--gray    { background: #f1f5f9; color: #475569; }
+
+/* Searchable Region Combobox */
+.region-combo { position: relative; width: 100%; }
+.region-combo__control { position: relative; display: flex; align-items: center; }
+.region-combo__input { padding-right: 2rem !important; }
+.region-combo__icon {
+  position: absolute; right: 10px; pointer-events: none;
+  color: var(--color-text-3, #64748b);
+}
+.region-combo__menu {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+  z-index: 60; margin: 0; padding: 4px; list-style: none;
+  max-height: 220px; overflow-y: auto;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, .12);
+}
+.region-combo__item {
+  padding: 8px 10px; border-radius: 7px; font-size: 13.5px;
+  cursor: pointer; color: var(--color-text, #1e293b);
+}
+.region-combo__item:hover,
+.region-combo__item.is-selected {
+  background: #eef2ff; color: var(--color-primary, #4f46e5); font-weight: 600;
+}
+.region-combo__empty {
+  padding: 10px; font-size: 13px; color: var(--color-text-3, #64748b); text-align: center;
+}

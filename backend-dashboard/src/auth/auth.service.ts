@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -7,9 +8,12 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
+import { SendRegisterSppgOtpDto, VerifyRegisterSppgOtpDto } from './dto/register-otp.dto';
 import { RegisterSppgDto } from './dto/register-sppg.dto';
+import { sendRegisterSppgOtpEmail } from './mailer.util';
 import {
   ACCOUNT_ACTIVE,
   ACCOUNT_PENDING,
@@ -106,12 +110,101 @@ export class AuthService {
 
   // ── REGISTER ADMIN SPPG ──────────────────────────────────────────────────
 
+  async sendRegisterSppgOtp(dto: SendRegisterSppgOtpDto) {
+    const email = dto.email.trim().toLowerCase();
+
+    const existing = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException('Email sudah terdaftar. Gunakan email lain.');
+    }
+
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+    const otpToken = this.jwtService.sign(
+      { email, otpHash, purpose: 'register_sppg_otp' },
+      { expiresIn: '10m' },
+    );
+
+    await sendRegisterSppgOtpEmail(email, otpCode);
+    return { otp_token: otpToken, email };
+  }
+
+  async verifyRegisterSppgOtp(dto: VerifyRegisterSppgOtpDto) {
+    const email = dto.email.trim().toLowerCase();
+    const code = dto.code.trim();
+    const otpToken = dto.otp_token.trim();
+
+    let decoded: { email?: string; otpHash?: string; purpose?: string };
+    try {
+      decoded = this.jwtService.verify(otpToken) as {
+        email?: string;
+        otpHash?: string;
+        purpose?: string;
+      };
+    } catch {
+      throw new BadRequestException(
+        'Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode.',
+      );
+    }
+
+    if (
+      decoded.purpose !== 'register_sppg_otp' ||
+      decoded.email !== email ||
+      !decoded.otpHash
+    ) {
+      throw new BadRequestException('Token OTP tidak valid.');
+    }
+
+    const candidateHash = Buffer.from(
+      crypto.createHash('sha256').update(code).digest('hex'),
+      'hex',
+    );
+    const storedHash = Buffer.from(decoded.otpHash, 'hex');
+    if (
+      candidateHash.length !== storedHash.length ||
+      !crypto.timingSafeEqual(candidateHash, storedHash)
+    ) {
+      throw new BadRequestException('Kode OTP tidak sesuai.');
+    }
+
+    const verifiedToken = this.jwtService.sign(
+      { email, purpose: 'register_sppg_verified' },
+      { expiresIn: '30m' },
+    );
+
+    return { verified_token: verifiedToken, email };
+  }
+
   /**
    * Membuat SPPG (PENDING) + akun admin SPPG (PENDING) dalam satu operasi.
    * Keduanya baru aktif setelah Super Admin menyetujui.
    */
   async registerSppg(dto: RegisterSppgDto) {
     const email = dto.email.trim().toLowerCase();
+
+    let verifiedDecoded: { email?: string; purpose?: string };
+    try {
+      verifiedDecoded = this.jwtService.verify(dto.verifiedToken.trim()) as {
+        email?: string;
+        purpose?: string;
+      };
+    } catch {
+      throw new BadRequestException(
+        'Verifikasi email OTP sudah kedaluwarsa. Silakan verifikasi ulang email Anda.',
+      );
+    }
+
+    if (
+      verifiedDecoded.purpose !== 'register_sppg_verified' ||
+      verifiedDecoded.email !== email
+    ) {
+      throw new BadRequestException(
+        'Token verifikasi email tidak valid atau tidak sesuai dengan email yang dimasukkan.',
+      );
+    }
 
     const existing = await this.prisma.user.findFirst({
       where: { email: { equals: email, mode: 'insensitive' } },
