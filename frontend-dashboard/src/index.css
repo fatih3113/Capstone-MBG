@@ -749,6 +749,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 }
 .btn--danger:hover { opacity: .88; }
 .btn--danger:disabled { opacity: .5; cursor: not-allowed; }
+.btn--danger.btn--sm { padding: 5px 12px; font-size: 12px; }
 
 /* ================================================================
    Halaman Makanan (Foods CRUD)
@@ -862,8 +863,8 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 /* Action buttons */
 .action-buttons { display: flex; gap: .4rem; }
 .btn--icon { padding: .35rem .45rem !important; min-width: 0 !important; }
-.btn--danger { color: var(--color-error) !important; }
-.btn--danger:hover { background: #fee2e2 !important; }
+.btn--ghost.btn--danger { color: var(--color-error) !important; background: transparent; }
+.btn--ghost.btn--danger:hover { background: #fee2e2 !important; }
 
 /* Loading/empty state */
 .loading-state {

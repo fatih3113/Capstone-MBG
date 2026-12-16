@@ -212,30 +212,37 @@ export default function SppgVerificationPage() {
       {detail && (
         <div className="modal-overlay" onClick={() => setDetail(null)}>
           <div className="modal modal--lg" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal__title">Detail Pendaftaran</h3>
+            <div className="modal__header">
+              <h3 className="modal__title">Detail Pendaftaran</h3>
+              <button className="modal__close" onClick={() => setDetail(null)} aria-label="Tutup">
+                <X size={18} />
+              </button>
+            </div>
 
-            {detail.accountStatus === 'REJECTED' && detail.sppg?.rejectionReason && (
-              <p className="verif-reject-note">Alasan penolakan: {detail.sppg.rejectionReason}</p>
-            )}
+            <div className="modal__body">
+              {detail.accountStatus === 'REJECTED' && detail.sppg?.rejectionReason && (
+                <p className="verif-reject-note">Alasan penolakan: {detail.sppg.rejectionReason}</p>
+              )}
 
-            <dl className="verif-detail">
-              <dt>Nama pendaftar</dt><dd>{detail.name}</dd>
-              <dt>Email</dt><dd>{detail.email}</dd>
-              <dt>Tanggal daftar</dt><dd>{fmtDate(detail.createdAt)}</dd>
-              <dt>Nama SPPG</dt><dd>{detail.sppg?.nama ?? '—'}</dd>
-              <dt>Provinsi</dt><dd>{detail.sppg?.provinsi ?? '—'}</dd>
-              <dt>Kabupaten / Kota</dt><dd>{detail.sppg?.kabupatenKota ?? '—'}</dd>
-              <dt>Kecamatan</dt><dd>{detail.sppg?.kecamatan ?? '—'}</dd>
-              <dt>Kelurahan / Desa</dt><dd>{detail.sppg?.kelurahanDesa ?? '—'}</dd>
-              <dt>Alamat</dt><dd>{detail.sppg?.alamat ?? '—'}</dd>
-              <dt>Penanggung jawab</dt><dd>{detail.sppg?.penanggungjawab ?? '—'}</dd>
-              <dt>Kontak</dt><dd>{detail.sppg?.kontak ?? '—'}</dd>
-              <dt>Kapasitas porsi / hari</dt><dd>{detail.sppg?.kapasitasPorsi ?? '—'}</dd>
-              <dt>Status</dt>
-              <dd><span className={`badge ${BADGE[detail.accountStatus].cls}`}>{BADGE[detail.accountStatus].label}</span></dd>
-            </dl>
+              <dl className="verif-detail">
+                <dt>Nama pendaftar</dt><dd>{detail.name}</dd>
+                <dt>Email</dt><dd>{detail.email}</dd>
+                <dt>Tanggal daftar</dt><dd>{fmtDate(detail.createdAt)}</dd>
+                <dt>Nama SPPG</dt><dd>{detail.sppg?.nama ?? '—'}</dd>
+                <dt>Provinsi</dt><dd>{detail.sppg?.provinsi ?? '—'}</dd>
+                <dt>Kabupaten / Kota</dt><dd>{detail.sppg?.kabupatenKota ?? '—'}</dd>
+                <dt>Kecamatan</dt><dd>{detail.sppg?.kecamatan ?? '—'}</dd>
+                <dt>Kelurahan / Desa</dt><dd>{detail.sppg?.kelurahanDesa ?? '—'}</dd>
+                <dt>Alamat</dt><dd>{detail.sppg?.alamat ?? '—'}</dd>
+                <dt>Penanggung jawab</dt><dd>{detail.sppg?.penanggungjawab ?? '—'}</dd>
+                <dt>Kontak</dt><dd>{detail.sppg?.kontak ?? '—'}</dd>
+                <dt>Kapasitas porsi / hari</dt><dd>{detail.sppg?.kapasitasPorsi ?? '—'}</dd>
+                <dt>Status</dt>
+                <dd><span className={`badge ${BADGE[detail.accountStatus].cls}`}>{BADGE[detail.accountStatus].label}</span></dd>
+              </dl>
+            </div>
 
-            <div className="modal__actions">
+            <div className="modal__footer">
               <button className="btn btn--ghost" onClick={() => setDetail(null)}>Tutup</button>
               {detail.accountStatus === 'PENDING' && (
                 <button className="btn btn--danger" disabled={busyId === detail.id}
@@ -258,18 +265,25 @@ export default function SppgVerificationPage() {
       {rejecting && (
         <div className="modal-overlay" onClick={() => setRejecting(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal__title">Tolak Pendaftaran</h3>
-            <p style={{ margin: '0 0 12px', fontSize: 14, color: '#4b5563' }}>
-              SPPG <strong>{rejecting.sppg?.nama ?? '-'}</strong> ({rejecting.name}). Alasan akan
-              ditampilkan kepada pendaftar saat mencoba masuk.
-            </p>
-            <div className="form-group">
-              <label className="form-label" htmlFor="reject-reason">Alasan penolakan</label>
-              <textarea id="reject-reason" className="form-input" rows={4} value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Contoh: Data SPPG tidak ditemukan pada daftar resmi BGN" />
+            <div className="modal__header">
+              <h3 className="modal__title">Tolak Pendaftaran</h3>
+              <button className="modal__close" onClick={() => setRejecting(null)} aria-label="Tutup">
+                <X size={18} />
+              </button>
             </div>
-            <div className="modal__actions">
+            <div className="modal__body">
+              <p style={{ margin: '0 0 12px', fontSize: 14, color: '#4b5563' }}>
+                SPPG <strong>{rejecting.sppg?.nama ?? '-'}</strong> ({rejecting.name}). Alasan akan
+                ditampilkan kepada pendaftar saat mencoba masuk.
+              </p>
+              <div className="form-group">
+                <label className="form-label" htmlFor="reject-reason">Alasan penolakan</label>
+                <textarea id="reject-reason" className="form-input" rows={4} value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Contoh: Data SPPG tidak ditemukan pada daftar resmi BGN" />
+              </div>
+            </div>
+            <div className="modal__footer">
               <button className="btn btn--ghost" onClick={() => setRejecting(null)}>Batal</button>
               <button className="btn btn--danger" onClick={submitReject} disabled={busyId === rejecting.id}>
                 {busyId === rejecting.id ? <span className="spinner spinner--sm" /> : 'Tolak Pendaftaran'}
