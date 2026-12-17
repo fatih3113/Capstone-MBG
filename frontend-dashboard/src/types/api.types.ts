@@ -335,6 +335,34 @@ export interface UserSummary {
   withoutSchool: number; male: number; female: number;
 }
 
+export interface CreateUserPayload {
+  name: string;
+  email: string;
+  password: string;
+  gender?: 'L' | 'P';
+  age?: number;
+  className?: string;
+  schoolLevel?: string;
+  schoolId?: string;
+  sppgId?: string;
+  allergies?: string[];
+  allergyOther?: string;
+}
+
+export interface UpdateUserPayload {
+  name?: string;
+  email?: string;
+  password?: string;
+  gender?: 'L' | 'P' | '';
+  age?: number | null;
+  className?: string;
+  schoolLevel?: string;
+  schoolId?: string | null;
+  sppgId?: string | null;
+  allergies?: string[];
+  allergyOther?: string;
+}
+
 // ── CRUD Sekolah / Lembaga ─────────────────────────────────────────
 export interface SchoolItem {
   id: string; name: string; level: string;

@@ -9,7 +9,7 @@ import type {
   School, FoodOption, FoodItem, SchoolItem,
   SppgItem, SppgRegionSummary, SppgOption,
   RegisterSppgPayload, SppgApplication,
-  UserItem, UserSummary,
+  UserItem, UserSummary, CreateUserPayload, UpdateUserPayload,
   PaginatedResponse,
 } from '@/types/api.types';
 
@@ -237,6 +237,15 @@ export const usersApi = {
 
   summary: (type?: string) =>
     apiClient.get<{ success: boolean; data: UserSummary }>('/users/summary', { params: { type } }),
+
+  create: (body: CreateUserPayload) =>
+    apiClient.post<{ success: boolean; message: string; data: UserItem }>('/users', body),
+
+  update: (id: string, body: UpdateUserPayload) =>
+    apiClient.put<{ success: boolean; message: string; data: UserItem }>(`/users/${id}`, body),
+
+  delete: (id: string) =>
+    apiClient.delete<{ success: boolean; message: string }>(`/users/${id}`),
 };
 
 // ── SPPG (Wilayah SPPG) ──────────────────────────────────────────────

@@ -2,9 +2,11 @@ import { useEffect, useState, useCallback } from 'react';
 import { usersApi } from '@/api/endpoints';
 import type { UserItem, UserSummary, InstitutionType } from '@/types/api.types';
 import StatCard from '@/components/ui/StatCard';
-import { Search, Users, UserPlus, AlertTriangle, School as SchoolIcon } from 'lucide-react';
+import { Search, Users, UserPlus, AlertTriangle, School as SchoolIcon, Plus } from 'lucide-react';
 import { LEVELS } from './types';
 import UserList from './UserList';
+import UserFormModal from './UserFormModal';
+import UserDelete from './UserDelete';
 
 interface UsersPageProps {
   type: InstitutionType;
@@ -23,6 +25,9 @@ export default function UsersPage({ type }: UsersPageProps) {
   const [summary, setSummary]     = useState<UserSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError]         = useState('');
+  const [creating, setCreating]   = useState(false);
+  const [editing, setEditing]     = useState<UserItem | null>(null);
+  const [deleting, setDeleting]   = useState<UserItem | null>(null);
 
   const LIMIT = 15;
 
@@ -55,6 +60,11 @@ export default function UsersPage({ type }: UsersPageProps) {
   const reset = () => { setSearch(''); setLevel(''); setGender(''); setAllergy(''); setPage(1); };
   const totalPages = Math.ceil(total / LIMIT);
 
+  const refreshAll = () => {
+    load();
+    loadSummary();
+  };
+
   return (
     <div className="page">
       <div className="page__header">
@@ -64,6 +74,9 @@ export default function UsersPage({ type }: UsersPageProps) {
             {isPosyandu ? 'Peserta Posyandu' : 'Siswa'} yang terdaftar di aplikasi mobile MBG
           </p>
         </div>
+        <button className="btn btn--primary" onClick={() => setCreating(true)}>
+          <Plus size={16} /> Tambah {isPosyandu ? 'Peserta' : 'Siswa'}
+        </button>
       </div>
 
       {summary && (
@@ -132,6 +145,44 @@ export default function UsersPage({ type }: UsersPageProps) {
           type={type}
           records={records} total={total} page={page} totalPages={totalPages}
           onPageChange={setPage}
+          onEdit={(u) => setEditing(u)}
+          onDelete={(u) => setDeleting(u)}
+        />
+      )}
+
+      {creating && (
+        <UserFormModal
+          mode="create"
+          type={type}
+          onClose={() => setCreating(false)}
+          onSuccess={() => {
+            setCreating(false);
+            refreshAll();
+          }}
+        />
+      )}
+
+      {editing && (
+        <UserFormModal
+          mode="edit"
+          type={type}
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSuccess={() => {
+            setEditing(null);
+            refreshAll();
+          }}
+        />
+      )}
+
+      {deleting && (
+        <UserDelete
+          user={deleting}
+          onClose={() => setDeleting(null)}
+          onSuccess={() => {
+            setDeleting(null);
+            refreshAll();
+          }}
         />
       )}
     </div>

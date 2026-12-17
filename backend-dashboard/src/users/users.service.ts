@@ -1,5 +1,40 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
+import { CreateUserDto, UpdateUserDto } from './dto/user-crud.dto';
+
+const USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  gender: true,
+  age: true,
+  class_: true,
+  schoolLevel: true,
+  createdAt: true,
+  allergies: true,
+  allergy_other: true,
+  allergy_filled: true,
+  school: { select: { id: true, name: true, level: true } },
+  sppg: { select: { id: true, nama: true } },
+} as const;
+
+function formatUser(row: any) {
+  const { class_, allergy_other, allergy_filled, ...u } = row;
+  return {
+    ...u,
+    schoolLevel: u.schoolLevel || u.school?.level || null,
+    className: class_,
+    allergyOther: allergy_other,
+    allergyFilled: allergy_filled,
+  };
+}
 
 @Injectable()
 export class UsersService {
@@ -62,26 +97,18 @@ export class UsersService {
         where, skip, take: p.limit,
         orderBy: { createdAt: 'desc' },
         // Pilih field secara eksplisit — passwordHash TIDAK boleh ikut keluar.
-        select: {
-          id: true, name: true, email: true, gender: true, age: true,
-          class_: true, schoolLevel: true, createdAt: true,
-          allergies: true, allergy_other: true, allergy_filled: true,
-          school: { select: { id: true, name: true, level: true } },
-          sppg: { select: { id: true, nama: true } },
-        },
+        select: USER_SELECT,
       }),
       this.prisma.user.count({ where }),
     ]);
 
-    const records = rows.map(({ class_, allergy_other, allergy_filled, ...u }) => ({
-      ...u,
-      schoolLevel: u.schoolLevel || u.school?.level || null,
-      className: class_,
-      allergyOther: allergy_other,
-      allergyFilled: allergy_filled,
-    }));
-
-    return { records, total, page: p.page, limit: p.limit, totalPages: Math.ceil(total / p.limit) };
+    return {
+      records: rows.map(formatUser),
+      total,
+      page: p.page,
+      limit: p.limit,
+      totalPages: Math.ceil(total / p.limit),
+    };
   }
 
   async summary(type?: string, sppgId?: string) {
@@ -106,5 +133,148 @@ export class UsersService {
     ]);
 
     return { total, newThisMonth, withAllergy, withoutSchool, male, female };
+  }
+
+  private async resolveSchool(schoolId?: string | null, sppgId?: string) {
+    if (!schoolId) return null;
+    const school = await this.prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { id: true, level: true, sppgId: true },
+    });
+    if (!school) throw new BadRequestException('Sekolah / Posyandu tidak ditemukan.');
+    if (sppgId && school.sppgId !== sppgId) {
+      throw new ForbiddenException('Lembaga tidak termasuk wilayah SPPG Anda.');
+    }
+    return school;
+  }
+
+  async create(dto: CreateUserDto, sppgId?: string) {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException('Email sudah terdaftar. Gunakan email lain.');
+    }
+
+    const school = await this.resolveSchool(dto.schoolId, sppgId);
+    const targetSppgId = sppgId ?? (dto.sppgId || school?.sppgId || null);
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const allergies = Array.isArray(dto.allergies) ? dto.allergies : [];
+    const allergyOther = dto.allergyOther?.trim() || null;
+
+    const created = await this.prisma.user.create({
+      data: {
+        name: dto.name.trim(),
+        email,
+        passwordHash,
+        authProvider: 'local',
+        role: 'student',
+        accountStatus: 'ACTIVE',
+        gender: dto.gender || null,
+        age: dto.age ?? null,
+        class_: dto.className?.trim() || null,
+        schoolLevel: dto.schoolLevel?.trim() || school?.level || null,
+        schoolId: school?.id ?? null,
+        sppgId: targetSppgId,
+        allergies,
+        allergy_other: allergyOther,
+        allergy_filled: dto.allergies !== undefined || Boolean(allergyOther),
+      },
+      select: USER_SELECT,
+    });
+
+    return formatUser(created);
+  }
+
+  async update(id: string, dto: UpdateUserDto, sppgId?: string) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, role: true, sppgId: true },
+    });
+    if (!existing || existing.role !== 'student') {
+      throw new NotFoundException('Pengguna tidak ditemukan.');
+    }
+    if (sppgId && existing.sppgId !== sppgId) {
+      throw new ForbiddenException('Pengguna tidak termasuk wilayah SPPG Anda.');
+    }
+
+    const data: any = {};
+    if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.email !== undefined) {
+      const normalized = dto.email.trim().toLowerCase();
+      if (normalized !== existing.email) {
+        const dup = await this.prisma.user.findUnique({
+          where: { email: normalized },
+          select: { id: true },
+        });
+        if (dup) throw new ConflictException('Email sudah digunakan pengguna lain.');
+        data.email = normalized;
+      }
+    }
+    if (dto.password && dto.password.trim()) {
+      data.passwordHash = await bcrypt.hash(dto.password, 12);
+    }
+    if (dto.gender !== undefined) data.gender = dto.gender || null;
+    if (dto.age !== undefined) data.age = dto.age ?? null;
+    if (dto.className !== undefined) data.class_ = dto.className.trim() || null;
+
+    if (dto.schoolId !== undefined) {
+      const school = await this.resolveSchool(dto.schoolId, sppgId);
+      data.schoolId = school?.id ?? null;
+      if (dto.schoolLevel === undefined && school) {
+        data.schoolLevel = school.level;
+      }
+      if (!sppgId && dto.sppgId === undefined && school?.sppgId) {
+        data.sppgId = school.sppgId;
+      }
+    }
+    if (dto.schoolLevel !== undefined) {
+      data.schoolLevel = dto.schoolLevel.trim() || null;
+    }
+    if (!sppgId && dto.sppgId !== undefined) {
+      data.sppgId = dto.sppgId || null;
+    }
+
+    if (dto.allergies !== undefined) {
+      data.allergies = dto.allergies;
+      data.allergy_filled = true;
+    }
+    if (dto.allergyOther !== undefined) {
+      data.allergy_other = dto.allergyOther.trim() || null;
+      if (dto.allergyOther.trim()) data.allergy_filled = true;
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data,
+      select: USER_SELECT,
+    });
+
+    return formatUser(updated);
+  }
+
+  async delete(id: string, sppgId?: string) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true, sppgId: true },
+    });
+    if (!existing || existing.role !== 'student') {
+      throw new NotFoundException('Pengguna tidak ditemukan.');
+    }
+    if (sppgId && existing.sppgId !== sppgId) {
+      throw new ForbiddenException('Pengguna tidak termasuk wilayah SPPG Anda.');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.foodFeedback.deleteMany({ where: { userId: id } }),
+      this.prisma.foodRating.deleteMany({ where: { userId: id } }),
+      this.prisma.menuRequest.deleteMany({ where: { userId: id } }),
+      this.prisma.notification.deleteMany({ where: { userId: id } }),
+      this.prisma.user.delete({ where: { id } }),
+    ]);
+
+    return { deleted: true, id };
   }
 }
