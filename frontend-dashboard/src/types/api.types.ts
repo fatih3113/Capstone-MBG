@@ -363,6 +363,65 @@ export interface UpdateUserPayload {
   allergyOther?: string;
 }
 
+// ── Akun PIC Sekolah & Laporan Ompreng ────────────────────────────────
+export interface PicAccountItem {
+  id: string;
+  name: string;
+  email: string;
+  accountStatus: 'ACTIVE' | 'PENDING' | 'REJECTED';
+  schoolId: string | null;
+  sppgId: string | null;
+  createdAt: string;
+  school: { id: string; name: string; level: string; city?: string | null } | null;
+  sppg: { id: string; nama: string } | null;
+}
+
+export interface CreatePicAccountPayload {
+  name: string;
+  email: string;
+  password: string;
+  schoolId: string;
+  sppgId?: string;
+}
+
+export interface UpdatePicAccountPayload {
+  name?: string;
+  email?: string;
+  password?: string;
+  schoolId?: string;
+  accountStatus?: 'ACTIVE' | 'REJECTED';
+}
+
+export interface OmprengReportSummary {
+  totalLogs: number;
+  totalReceived: number;
+  totalReturned: number;
+  totalDamaged: number;
+  totalMissing: number;
+  returnRate: number;
+}
+
+export interface OmprengReportItem {
+  id: string;
+  schoolId: string;
+  sppgId: string | null;
+  picUserId: string;
+  date: string;
+  receivedCount: number;
+  receivedAt: string | null;
+  foodCondition: 'BAIK' | 'BERMASALAH';
+  receivedNotes: string | null;
+  returnedCount: number | null;
+  damagedCount: number;
+  missingCount: number;
+  returnedAt: string | null;
+  returnedNotes: string | null;
+  status: 'RECEIVED' | 'RETURNED' | 'DISCREPANCY';
+  school: { id: string; name: string; level: string; city: string | null } | null;
+  sppg: { id: string; nama: string } | null;
+  picUser: { id: string; name: string; email: string } | null;
+}
+
 // ── CRUD Sekolah / Lembaga ─────────────────────────────────────────
 export interface SchoolItem {
   id: string; name: string; level: string;

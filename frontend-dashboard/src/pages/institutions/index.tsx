@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { School, HeartPulse, Building2, Users } from 'lucide-react';
+import { School, HeartPulse, Building2, Users, ShieldCheck } from 'lucide-react';
 import type { InstitutionType } from '@/types/api.types';
 import SchoolsPage from '@/pages/schools';
 import UsersPage from '@/pages/users';
+import PicAccountsPage from '@/pages/pic-accounts';
 import '@/styles/institutions.css';
 
-type SubTab = 'lembaga' | 'pengguna';
+type SubTab = 'lembaga' | 'pengguna' | 'pic';
 
 export default function InstitutionsPage() {
   const [type, setType] = useState<InstitutionType>('sekolah');
@@ -29,13 +30,16 @@ export default function InstitutionsPage() {
           role="tab"
           aria-selected={type === 'posyandu'}
           className={`inst-tabs__item ${type === 'posyandu' ? 'inst-tabs__item--active' : ''}`}
-          onClick={() => setType('posyandu')}
+          onClick={() => {
+            setType('posyandu');
+            if (sub === 'pic') setSub('lembaga');
+          }}
         >
           <HeartPulse size={16} /> Posyandu
         </button>
       </div>
 
-      {/* Sub tab: Daftar Lembaga | Data Pengguna */}
+      {/* Sub tab: Daftar Lembaga | Data Pengguna | PIC Sekolah */}
       <div className="inst-tabs inst-tabs--sub" role="tablist" aria-label="Data lembaga">
         <button
           role="tab"
@@ -53,12 +57,26 @@ export default function InstitutionsPage() {
         >
           <Users size={15} /> Pengguna {typeLabel}
         </button>
+        {type === 'sekolah' && (
+          <button
+            role="tab"
+            aria-selected={sub === 'pic'}
+            className={`inst-tabs__item ${sub === 'pic' ? 'inst-tabs__item--active' : ''}`}
+            onClick={() => setSub('pic')}
+          >
+            <ShieldCheck size={15} /> PIC Sekolah
+          </button>
+        )}
       </div>
 
       {/* key = reset state (filter, halaman) saat pindah tab */}
-      {sub === 'lembaga'
-        ? <SchoolsPage key={`lembaga-${type}`} type={type} />
-        : <UsersPage key={`pengguna-${type}`} type={type} />}
+      {sub === 'lembaga' ? (
+        <SchoolsPage key={`lembaga-${type}`} type={type} />
+      ) : sub === 'pic' && type === 'sekolah' ? (
+        <PicAccountsPage key="pic-sekolah" />
+      ) : (
+        <UsersPage key={`pengguna-${type}`} type={type} />
+      )}
     </div>
   );
 }

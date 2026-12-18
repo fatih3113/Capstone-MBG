@@ -10,6 +10,8 @@ import type {
   SppgItem, SppgRegionSummary, SppgOption,
   RegisterSppgPayload, SppgApplication,
   UserItem, UserSummary, CreateUserPayload, UpdateUserPayload,
+  PicAccountItem, CreatePicAccountPayload, UpdatePicAccountPayload,
+  OmprengReportItem, OmprengReportSummary,
   PaginatedResponse,
 } from '@/types/api.types';
 
@@ -246,6 +248,35 @@ export const usersApi = {
 
   delete: (id: string) =>
     apiClient.delete<{ success: boolean; message: string }>(`/users/${id}`),
+};
+
+// ── Akun PIC Sekolah ──────────────────────────────────────────
+export const picAccountsApi = {
+  list: (params?: { search?: string; schoolId?: string; page?: number; limit?: number }) =>
+    apiClient.get<{ success: boolean; data: PaginatedResponse<PicAccountItem> }>('/pic-accounts', { params }),
+
+  create: (body: CreatePicAccountPayload) =>
+    apiClient.post<{ success: boolean; message: string; data: PicAccountItem }>('/pic-accounts', body),
+
+  update: (id: string, body: UpdatePicAccountPayload) =>
+    apiClient.put<{ success: boolean; message: string; data: PicAccountItem }>(`/pic-accounts/${id}`, body),
+
+  delete: (id: string) =>
+    apiClient.delete<{ success: boolean; message: string }>(`/pic-accounts/${id}`),
+};
+
+// ── Laporan Ompreng ───────────────────────────────────────────
+export const omprengReportsApi = {
+  summary: (params?: {
+    search?: string; status?: string; schoolId?: string; startDate?: string; endDate?: string;
+  }) =>
+    apiClient.get<{ success: boolean; data: OmprengReportSummary }>('/ompreng-reports/summary', { params }),
+
+  list: (params?: {
+    search?: string; status?: string; schoolId?: string;
+    startDate?: string; endDate?: string; page?: number; limit?: number;
+  }) =>
+    apiClient.get<{ success: boolean; data: PaginatedResponse<OmprengReportItem> }>('/ompreng-reports', { params }),
 };
 
 // ── SPPG (Wilayah SPPG) ──────────────────────────────────────────────

@@ -16,6 +16,7 @@ import SppgRegionsPage from '@/pages/SppgRegionsPage';
 import SppgVerificationPage from '@/pages/sppg-verification';
 import SppgProfilePage from '@/pages/SppgProfilePage';
 import TrayCheckPage from '@/pages/tray-check';
+import OmprengReportsPage from '@/pages/OmprengReportsPage';
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="feedback" element={<FeedbackPage />} />
             <Route path="nutrition" element={<NutritionPage />} />
             <Route path="distribution" element={<DistributionPage />} />
+            <Route path="ompreng-reports" element={<OmprengReportsPage />} />
             <Route path="foods" element={<FoodsPage />} />
             <Route path="institutions" element={<InstitutionsPage />} />
             <Route path="tray-check" element={<TrayCheckPage />} />

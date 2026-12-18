@@ -17,6 +17,8 @@ import { SppgModule } from './sppg/sppg.module';
 import { UsersModule } from './users/users.module';
 import { SppgVerificationModule } from './sppg-verification/sppg-verification.module';
 import { AkgModule } from './akg/akg.module';
+import { PicAccountsModule } from './pic-accounts/pic-accounts.module';
+import { OmprengReportsModule } from './ompreng-reports/ompreng-reports.module';
 
 @Module({
   imports: [
@@ -43,6 +45,8 @@ import { AkgModule } from './akg/akg.module';
     UsersModule,
     SppgVerificationModule,
     AkgModule,
+    PicAccountsModule,
+    OmprengReportsModule,
   ],
   providers: [
     // Global rate-limit guard
