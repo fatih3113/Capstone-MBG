@@ -107,6 +107,9 @@ async function resolveInstitutionInTx(tx, params) {
  * Menghitung kelengkapan profil pengguna mobile.
  */
 function isProfileComplete(user) {
+    if (user.role === 'SCHOOL_PIC') {
+        return Boolean(user.schoolId);
+    }
     return Boolean(user.gender &&
         user.age !== null &&
         user.age !== undefined &&
@@ -123,6 +126,7 @@ function formatAuthUserResponse(user) {
         id: user.id,
         name: user.name,
         email: user.email,
+        role: user.role ?? 'student',
         school_id: user.schoolId,
         school_name: user.school?.name ?? null,
         class: user.class_,

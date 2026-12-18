@@ -20,7 +20,7 @@ import { JwtRequest } from '../middleware/auth.middleware';
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || 'mbg_nutrition_secret_key_change_in_production';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
-const BLOCKED_GOOGLE_ROLES = new Set(['admin', 'BGN_ADMIN', 'SPPG_ADMIN']);
+const BLOCKED_GOOGLE_ROLES = new Set(['admin', 'BGN_ADMIN', 'SPPG_ADMIN', 'SCHOOL_PIC']);
 
 const signUserToken = (user: { id: string; email: string }) =>
   jwt.sign(

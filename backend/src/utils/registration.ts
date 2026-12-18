@@ -133,12 +133,16 @@ export async function resolveInstitutionInTx(
  * Menghitung kelengkapan profil pengguna mobile.
  */
 export function isProfileComplete(user: {
+  role?: string | null;
   gender?: string | null;
   age?: number | null;
   sppgId?: string | null;
   schoolId?: string | null;
   allergyFilled?: boolean | null;
 }): boolean {
+  if (user.role === 'SCHOOL_PIC') {
+    return Boolean(user.schoolId);
+  }
   return Boolean(
     user.gender &&
       user.age !== null &&
@@ -156,6 +160,7 @@ export function formatAuthUserResponse(user: {
   id: string;
   name: string;
   email: string;
+  role?: string | null;
   class_: string | null;
   gender: string | null;
   age: number | null;
@@ -176,6 +181,7 @@ export function formatAuthUserResponse(user: {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role ?? 'student',
     school_id: user.schoolId,
     school_name: user.school?.name ?? null,
     class: user.class_,

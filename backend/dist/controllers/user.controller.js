@@ -36,7 +36,7 @@ class UserController {
                 const user = await prisma.user.findUnique({
                     where: { id: req.userId },
                     select: {
-                        id: true, name: true, email: true, class_: true,
+                        id: true, name: true, email: true, role: true, class_: true,
                         gender: true, age: true, schoolLevel: true,
                         profileImageUrl: true, schoolId: true, createdAt: true, updatedAt: true,
                         allergies: true, allergyOther: true, allergyFilled: true,
@@ -98,7 +98,7 @@ class UserController {
                         ...(0, allergy_1.allergyDbFields)(allergy),
                     },
                     select: {
-                        id: true, name: true, email: true, class_: true,
+                        id: true, name: true, email: true, role: true, class_: true,
                         gender: true, age: true, schoolLevel: true,
                         profileImageUrl: true, schoolId: true, createdAt: true, updatedAt: true,
                         allergies: true, allergyOther: true, allergyFilled: true,
@@ -124,7 +124,7 @@ class UserController {
                     where: { id: req.userId },
                     data: { profileImageUrl: imageUrl },
                     select: {
-                        id: true, name: true, email: true, class_: true,
+                        id: true, name: true, email: true, role: true, class_: true,
                         gender: true, age: true, schoolLevel: true,
                         profileImageUrl: true, schoolId: true, createdAt: true, updatedAt: true,
                     },

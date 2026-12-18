@@ -18,6 +18,7 @@ import adminRoutes from './routes/admin.routes';
 import sppgRoutes from './routes/sppg.routes';
 import notificationRoutes from './routes/notification.routes'; // ← BARU
 import chatRoutes from './routes/chat.routes';
+import picRoutes from './routes/pic.routes';
 import { errorHandler } from './middleware/error.middleware';
 import { logger } from './utils/logger';
 
@@ -113,6 +114,7 @@ app.use(`${API_PREFIX}/admin`, adminRoutes);
 app.use(`${API_PREFIX}/sppg`, sppgRoutes);
 app.use(`${API_PREFIX}/notifications`, notificationRoutes);
 app.use(`${API_PREFIX}/chat`, chatRoutes);
+app.use(`${API_PREFIX}/pic`, picRoutes);
 
 // ─── 404 HANDLER ─────────────────────────────────────────────────────
 // Menangkap request yang rutenya tidak terdaftar dan memberikan respon error JSON 404.

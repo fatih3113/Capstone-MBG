@@ -31,6 +31,7 @@ export declare function resolveInstitutionInTx(tx: Prisma.TransactionClient, par
  * Menghitung kelengkapan profil pengguna mobile.
  */
 export declare function isProfileComplete(user: {
+    role?: string | null;
     gender?: string | null;
     age?: number | null;
     sppgId?: string | null;
@@ -44,6 +45,7 @@ export declare function formatAuthUserResponse(user: {
     id: string;
     name: string;
     email: string;
+    role?: string | null;
     class_: string | null;
     gender: string | null;
     age: number | null;
@@ -69,6 +71,7 @@ export declare function formatAuthUserResponse(user: {
     id: string;
     name: string;
     email: string;
+    role: string;
     school_id: string | null;
     school_name: string | null;
     class: string | null;

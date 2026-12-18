@@ -18,7 +18,7 @@ const registration_1 = require("../utils/registration");
 const prisma = new client_1.PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || 'mbg_nutrition_secret_key_change_in_production';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
-const BLOCKED_GOOGLE_ROLES = new Set(['admin', 'BGN_ADMIN', 'SPPG_ADMIN']);
+const BLOCKED_GOOGLE_ROLES = new Set(['admin', 'BGN_ADMIN', 'SPPG_ADMIN', 'SCHOOL_PIC']);
 const signUserToken = (user) => jsonwebtoken_1.default.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 /** Cetak detail error validasi ke terminal (password & id_token disamarkan). */
 const logValidationErrors = (label, errors) => {
