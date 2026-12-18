@@ -821,6 +821,39 @@ ALTER TABLE ONLY public.users
 
 
 --
+-- Name: ompreng_logs; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE IF NOT EXISTS public.ompreng_logs (
+    id text DEFAULT (gen_random_uuid())::text NOT NULL,
+    school_id text NOT NULL,
+    sppg_id text,
+    pic_user_id text NOT NULL,
+    date date NOT NULL,
+    received_count integer DEFAULT 0 NOT NULL,
+    received_at timestamp(3) without time zone,
+    food_condition text DEFAULT 'BAIK'::text NOT NULL,
+    received_notes text,
+    returned_count integer,
+    damaged_count integer DEFAULT 0 NOT NULL,
+    missing_count integer DEFAULT 0 NOT NULL,
+    returned_at timestamp(3) without time zone,
+    returned_notes text,
+    status text DEFAULT 'RECEIVED'::text NOT NULL,
+    created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(3) without time zone NOT NULL,
+    CONSTRAINT ompreng_logs_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_ompreng_logs_school FOREIGN KEY (school_id) REFERENCES public.schools(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_ompreng_logs_sppg FOREIGN KEY (sppg_id) REFERENCES public.sppgs(id) ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT fk_ompreng_logs_pic_user FOREIGN KEY (pic_user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ompreng_logs_school_date ON public.ompreng_logs USING btree (school_id, date);
+CREATE INDEX IF NOT EXISTS idx_ompreng_logs_sppg_date ON public.ompreng_logs USING btree (sppg_id, date);
+CREATE INDEX IF NOT EXISTS idx_ompreng_logs_pic_user ON public.ompreng_logs USING btree (pic_user_id);
+
+
+--
 -- PostgreSQL database dump complete
 --
 

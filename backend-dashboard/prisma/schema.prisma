@@ -39,6 +39,7 @@ model Sppg {
   schools            School[]
   users              User[]
   foods              Food[]
+  omprengLogs        OmprengLog[]
 
   @@index([provinsi, kabupatenKota])
   @@index([verificationStatus, operationalStatus])
@@ -71,6 +72,7 @@ model User {
   foodFeedbacks     FoodFeedback[]
   foodRatings       FoodRating[]
   reportedIncidents FoodSafetyIncident[] @relation("IncidentReporter")
+  omprengLogs       OmprengLog[]         @relation("OmprengPic")
   menuRequests      MenuRequest[]
   notifications     Notification[]
   school            School?              @relation(fields: [schoolId], references: [id])
@@ -106,9 +108,10 @@ model School {
   sppgId     String?              @map("sppg_id")
   deliveries Delivery[]
   incidents  FoodSafetyIncident[]
-  mbgMenus   MbgMenu[]
-  sppg       Sppg?                @relation(fields: [sppgId], references: [id])
-  users      User[]
+  mbgMenus    MbgMenu[]
+  sppg        Sppg?                @relation(fields: [sppgId], references: [id])
+  users       User[]
+  omprengLogs OmprengLog[]
 
   @@map("schools")
 }
@@ -299,4 +302,32 @@ model FoodSafetyIncident {
   @@index([sppgId, incidentDate])
   @@index([status])
   @@map("food_safety_incidents")
+}
+
+model OmprengLog {
+  id            String    @id @default(uuid())
+  schoolId      String    @map("school_id")
+  sppgId        String?   @map("sppg_id")
+  picUserId     String    @map("pic_user_id")
+  date          DateTime  @db.Date
+  receivedCount Int       @default(0) @map("received_count")
+  receivedAt    DateTime? @map("received_at")
+  foodCondition String    @default("BAIK") @map("food_condition")
+  receivedNotes String?   @map("received_notes")
+  returnedCount Int?      @map("returned_count")
+  damagedCount  Int       @default(0) @map("damaged_count")
+  missingCount  Int       @default(0) @map("missing_count")
+  returnedAt    DateTime? @map("returned_at")
+  returnedNotes String?   @map("returned_notes")
+  status        String    @default("RECEIVED")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  school        School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  sppg          Sppg?     @relation(fields: [sppgId], references: [id], onDelete: SetNull)
+  picUser       User      @relation("OmprengPic", fields: [picUserId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, date])
+  @@index([sppgId, date])
+  @@index([picUserId])
+  @@map("ompreng_logs")
 }
