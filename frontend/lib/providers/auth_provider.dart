@@ -30,6 +30,8 @@ class AuthProvider extends ChangeNotifier {
   bool get deferRedirect => _deferRedirect;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get isLoading => _status == AuthStatus.loading;
+  bool get isSchoolPic => _user?.isSchoolPic ?? false;
+  String get defaultHomeRoute => isSchoolPic ? '/pic' : '/home';
   bool get isProfileComplete => _user?.profileComplete ?? false;
   String get userName => _user?.name ?? 'Pengguna';
 

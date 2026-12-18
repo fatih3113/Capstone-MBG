@@ -101,4 +101,12 @@ class ApiConstants {
 
   // Endpoint chatbot RAG seputar MBG & gizi.
   static const String chat = '/chat';
+
+  // Endpoint khusus PIC Sekolah (catat ompreng datang/kembali, alergi, insiden).
+  static const String picDashboard = '/pic/dashboard';
+  static const String picOmpreng = '/pic/ompreng';
+  static const String picOmprengReceive = '/pic/ompreng/receive';
+  static const String picOmprengReturn = '/pic/ompreng/return';
+  static const String picAllergies = '/pic/allergies';
+  static const String picIncidents = '/pic/incidents';
 }

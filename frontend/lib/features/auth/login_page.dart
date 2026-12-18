@@ -107,7 +107,7 @@ class _LoginPageState extends State<LoginPage>
     if (success) {
       if (authProvider.isProfileComplete) {
         _showNotif('Login berhasil! Selamat datang 👋', success: true);
-        context.go('/home');
+        context.go(authProvider.defaultHomeRoute);
       } else {
         context.go('/complete-profile');
       }

@@ -89,7 +89,9 @@ class _SplashScreenState extends State<SplashScreen>
 
     final auth = context.read<AuthProvider>();
     if (auth.isAuthenticated) {
-      context.go(auth.isProfileComplete ? '/home' : '/complete-profile');
+      context.go(
+        auth.isProfileComplete ? auth.defaultHomeRoute : '/complete-profile',
+      );
     } else {
       context.go('/login');
     }

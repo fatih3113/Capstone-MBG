@@ -5,6 +5,7 @@ class UserModel {
   final String id;
   final String name;
   final String email;
+  final String role; // 'student' | 'SCHOOL_PIC'
   final String? schoolId;
   final String? schoolName;
   final String? className;
@@ -34,6 +35,7 @@ class UserModel {
     required this.id,
     required this.name,
     required this.email,
+    this.role = 'student',
     this.schoolId,
     this.schoolName,
     this.className,
@@ -53,7 +55,10 @@ class UserModel {
     this.allergyFilled = false,
   });
 
+  bool get isSchoolPic => role == 'SCHOOL_PIC';
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
+    final role = (json['role'] as String?) ?? 'student';
     final schoolId = json['school_id']?.toString();
     final sppgId = json['sppg_id'] as String?;
     final gender = json['gender'] as String?;
@@ -61,16 +66,19 @@ class UserModel {
         ? json['age'] as int
         : (json['age'] is num ? (json['age'] as num).toInt() : null);
     final allergyFilled = json['allergy_filled'] as bool? ?? false;
-    final computedComplete = (gender != null && gender.trim().isNotEmpty) &&
-        age != null &&
-        (sppgId != null && sppgId.trim().isNotEmpty) &&
-        (schoolId != null && schoolId.trim().isNotEmpty) &&
-        allergyFilled;
+    final computedComplete = role == 'SCHOOL_PIC'
+        ? (schoolId != null && schoolId.trim().isNotEmpty)
+        : (gender != null && gender.trim().isNotEmpty) &&
+            age != null &&
+            (sppgId != null && sppgId.trim().isNotEmpty) &&
+            (schoolId != null && schoolId.trim().isNotEmpty) &&
+            allergyFilled;
 
     return UserModel(
       id: json['id']?.toString() ?? '',
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      role: role,
       schoolId: schoolId,
       schoolName: json['school_name'] as String?,
       className: json['class'] as String?,
@@ -102,6 +110,7 @@ class UserModel {
       'id': id,
       'name': name,
       'email': email,
+      'role': role,
       'school_id': schoolId,
       'school_name': schoolName,
       'class': className,
@@ -126,6 +135,7 @@ class UserModel {
     String? id,
     String? name,
     String? email,
+    String? role,
     String? schoolId,
     String? schoolName,
     String? className,
@@ -148,6 +158,7 @@ class UserModel {
       id: id ?? this.id,
       name: name ?? this.name,
       email: email ?? this.email,
+      role: role ?? this.role,
       schoolId: schoolId ?? this.schoolId,
       schoolName: schoolName ?? this.schoolName,
       className: className ?? this.className,

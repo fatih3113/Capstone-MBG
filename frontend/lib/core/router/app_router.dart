@@ -19,6 +19,7 @@ import '../../features/profile/settings_page.dart';
 import '../../features/report/report_page.dart';
 import '../../features/notifications/notification_page.dart';
 import '../../features/chat/chatbot_page.dart';
+import '../../features/pic/pic_home_page.dart';
 
 // Kelas AppRouter: penyedia fungsi statis pembuat router aplikasi.
 class AppRouter {
@@ -41,9 +42,15 @@ class AppRouter {
               (loc == '/complete-profile' ||
                   loc == '/login' ||
                   loc == '/register')) {
+            return authProvider.defaultHomeRoute;
+          }
+          if (authProvider.isSchoolPic && loc == '/home') {
+            return '/pic';
+          }
+          if (!authProvider.isSchoolPic && loc == '/pic') {
             return '/home';
           }
-        } else if (loc == '/complete-profile') {
+        } else if (loc == '/complete-profile' || loc == '/pic') {
           return '/login';
         }
         return null;
@@ -119,6 +126,10 @@ class AppRouter {
         GoRoute(
           path: '/chat',
           builder: (_, __) => const ChatbotPage(),
+        ),
+        GoRoute(
+          path: '/pic',
+          builder: (_, __) => const PicHomePage(),
         ),
       ],
 
