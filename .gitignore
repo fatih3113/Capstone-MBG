@@ -2,4 +2,8 @@
 backend/coverage/
 backend-dashboard/tsconfig.tsbuildinfo
 *.tsbuildinfo
+.env
+**/.env
+__pycache__/
+*.pyc
 
