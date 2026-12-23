@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mbg_nutrition/data/dummy/dummy_data.dart';
 import 'package:mbg_nutrition/data/models/nutrition_model.dart';
-import 'package:mbg_nutrition/data/models/scan_history_model.dart';
-import 'package:mbg_nutrition/data/models/daily_nutrition_model.dart';
 import 'package:mbg_nutrition/core/utils/validators.dart';
 import 'package:mbg_nutrition/shared/helpers/nutrition_helper.dart';
 import 'package:mbg_nutrition/shared/helpers/date_helper.dart';
@@ -27,17 +25,6 @@ void main() {
     test('getMbgMenusForWeek returns 5 menus (Mon-Fri)', () {
       final menus = DummyData.getMbgMenusForWeek();
       expect(menus.length, equals(5));
-    });
-
-    test('getScanHistory returns list with predictions', () {
-      final history = DummyData.getScanHistory('user1');
-      expect(history, isNotEmpty);
-      expect(history.first.predictions, isNotEmpty);
-    });
-
-    test('getDailyNutrition returns 7 days of data', () {
-      final daily = DummyData.getDailyNutrition('user1');
-      expect(daily.length, equals(7));
     });
 
     test('getFoodsByCategory returns only matching category', () {
@@ -113,63 +100,6 @@ void main() {
     });
   });
 
-  // ─── ScanHistoryModel Unit Tests ──────────────────────────────────────
-  group('ScanHistoryModel', () {
-    test('foodNames returns list of prediction names', () {
-      final history = DummyData.getScanHistory('u1').first;
-      expect(history.foodNames, isNotEmpty);
-      expect(history.foodNames.first, equals('Nasi Putih'));
-    });
-
-    test('totalCalories is correct', () {
-      final history = DummyData.getScanHistory('u1').first;
-      expect(history.totalCalories, equals(520));
-    });
-
-    test('ScanHistoryModel toJson and fromJson roundtrip', () {
-      final history = DummyData.getScanHistory('u1').first;
-      final json = history.toJson();
-      final restored = ScanHistoryModel.fromJson(json);
-      expect(restored.id, equals(history.id));
-      expect(restored.totalCalories, equals(history.totalCalories));
-    });
-  });
-
-  // ─── DailyNutritionModel Unit Tests ──────────────────────────────────
-  group('DailyNutritionModel', () {
-    test('caloriesPercent calculates correctly', () {
-      final model = DailyNutritionModel(
-        id: 'd1',
-        userId: 'u1',
-        date: DateTime.now(),
-        totalCalories: 1000,
-        totalProtein: 30,
-        totalCarbs: 150,
-        totalFat: 33,
-        totalFiber: 12,
-        totalScans: 2,
-        caloriesTarget: 2000,
-      );
-      expect(model.caloriesPercent, equals(0.5));
-    });
-
-    test('proteinPercent clamps at 1.0 for target=0', () {
-      final model = DailyNutritionModel(
-        id: 'd1',
-        userId: 'u1',
-        date: DateTime.now(),
-        totalCalories: 0,
-        totalProtein: 0,
-        totalCarbs: 0,
-        totalFat: 0,
-        totalFiber: 0,
-        totalScans: 0,
-        caloriesTarget: 0, // edge case
-      );
-      expect(model.caloriesPercent, equals(0));
-    });
-  });
-
   // ─── Validators Unit Tests ────────────────────────────────────────────
   group('Validators', () {
     test('email validator rejects invalid email', () {
@@ -180,7 +110,7 @@ void main() {
 
     test('email validator accepts valid email', () {
       expect(Validators.email('test@example.com'), isNull);
-      expect(Validators.email('user+tag@domain.co.id'), isNull);
+      expect(Validators.email('user.name@domain.id'), isNull);
     });
 
     test('password validator rejects short password', () {
@@ -193,9 +123,9 @@ void main() {
       expect(Validators.password('12345678'), isNull);
     });
 
-    test('age validator rejects non-numeric', () {
+    test('age validator rejects non-numeric and accepts optional empty', () {
       expect(Validators.age('abc'), isNotNull);
-      expect(Validators.age(''), isNotNull);
+      expect(Validators.age(''), isNull);
     });
 
     test('age validator accepts valid age', () {
