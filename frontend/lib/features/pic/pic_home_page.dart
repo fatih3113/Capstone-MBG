@@ -22,21 +22,37 @@ class _PicHomePageState extends State<PicHomePage> {
   Future<OmprengScanResult?> _pickAndScanOmpreng(BuildContext ctx) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: ctx,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (sCtx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_rounded),
-              title: const Text('Ambil Foto dari Kamera'),
-              onTap: () => Navigator.pop(sCtx, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded),
-              title: const Text('Pilih Foto dari Galeri'),
-              onTap: () => Navigator.pop(sCtx, ImageSource.gallery),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Panduan Foto Ompreng',
+                style: AppTextStyles.titleSmall.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const _ScanPhotoHint(),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded),
+                title: const Text('Ambil Foto dari Kamera'),
+                onTap: () => Navigator.pop(sCtx, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded),
+                title: const Text('Pilih Foto dari Galeri'),
+                onTap: () => Navigator.pop(sCtx, ImageSource.gallery),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -198,7 +214,9 @@ class _PicHomePageState extends State<PicHomePage> {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                const _ScanPhotoHint(),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -430,7 +448,9 @@ class _PicHomePageState extends State<PicHomePage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  const _ScanPhotoHint(),
+                  const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -1351,6 +1371,43 @@ class _MetricChip extends StatelessWidget {
           style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
         ),
       ],
+    );
+  }
+}
+
+class _ScanPhotoHint extends StatelessWidget {
+  const _ScanPhotoHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.amber.shade200),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.camera_enhance_rounded,
+            size: 18,
+            color: Colors.amber.shade900,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Foto ompreng harus diambil dari arah samping, cukup cahaya, dan tiap susunan ompreng terlihat jelas agar AI menghitung akurat.',
+              style: AppTextStyles.caption.copyWith(
+                color: Colors.amber.shade900,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
