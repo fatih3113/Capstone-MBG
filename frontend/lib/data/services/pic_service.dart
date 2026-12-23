@@ -1,7 +1,28 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/network/api_response.dart';
 import '../../core/network/dio_client.dart';
+
+class OmprengScanResult {
+  final int count;
+  final double avgConfidence;
+  final String? annotatedImageBase64;
+
+  const OmprengScanResult({
+    required this.count,
+    required this.avgConfidence,
+    this.annotatedImageBase64,
+  });
+
+  factory OmprengScanResult.fromJson(Map<String, dynamic> json) {
+    return OmprengScanResult(
+      count: (json['count'] as num?)?.toInt() ?? 0,
+      avgConfidence: (json['avg_confidence'] as num?)?.toDouble() ?? 0.0,
+      annotatedImageBase64: json['annotated_image_base64'] as String?,
+    );
+  }
+}
 
 class OmprengLogItem {
   final String id;
@@ -117,6 +138,33 @@ class PicService {
     } on DioException catch (e) {
       return ApiResponse.error(
         message: _extractError(e, 'Gagal memuat riwayat ompreng.'),
+      );
+    }
+  }
+
+  Future<ApiResponse<OmprengScanResult>> scanOmprengImage(File imageFile) async {
+    try {
+      final formData = FormData.fromMap({
+        'image': await MultipartFile.fromFile(
+          imageFile.path,
+          filename: imageFile.path.split(Platform.pathSeparator).last,
+        ),
+      });
+      final res = await DioClient.instance.post(
+        ApiConstants.picOmprengScan,
+        data: formData,
+        options: Options(
+          sendTimeout: const Duration(seconds: 45),
+          receiveTimeout: const Duration(seconds: 45),
+        ),
+      );
+      return ApiResponse.fromJson(
+        res.data as Map<String, dynamic>,
+        (data) => OmprengScanResult.fromJson(data as Map<String, dynamic>),
+      );
+    } on DioException catch (e) {
+      return ApiResponse.error(
+        message: _extractError(e, 'Gagal memindai foto ompreng.'),
       );
     }
   }

@@ -107,6 +107,7 @@ class ApiConstants {
   static const String picOmpreng = '/pic/ompreng';
   static const String picOmprengReceive = '/pic/ompreng/receive';
   static const String picOmprengReturn = '/pic/ompreng/return';
+  static const String picOmprengScan = '/pic/ompreng/scan';
   static const String picAllergies = '/pic/allergies';
   static const String picIncidents = '/pic/incidents';
 }

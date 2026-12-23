@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -15,6 +18,50 @@ class PicHomePage extends StatefulWidget {
 
 class _PicHomePageState extends State<PicHomePage> {
   final _service = PicService();
+  final _picker = ImagePicker();
+
+  Future<OmprengScanResult?> _pickAndScanOmpreng(BuildContext ctx) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: ctx,
+      builder: (sCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded),
+              title: const Text('Ambil Foto dari Kamera'),
+              onTap: () => Navigator.pop(sCtx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_rounded),
+              title: const Text('Pilih Foto dari Galeri'),
+              onTap: () => Navigator.pop(sCtx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return null;
+
+    final picked = await _picker.pickImage(
+      source: source,
+      imageQuality: 85,
+      maxWidth: 1600,
+    );
+    if (picked == null) return null;
+
+    final res = await _service.scanOmprengImage(File(picked.path));
+    if (!res.success || res.data == null) {
+      _showSnack(
+        res.message.isNotEmpty
+            ? res.message
+            : 'Gagal memindai foto ompreng.',
+        error: true,
+      );
+      return null;
+    }
+    return res.data;
+  }
 
   int _tabIndex = 0;
   bool _loading = true;
@@ -113,6 +160,8 @@ class _PicHomePageState extends State<PicHomePage> {
     );
     String condition = _todayLog?.foodCondition ?? 'BAIK';
     bool saving = false;
+    bool scanning = false;
+    OmprengScanResult? scanResult;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -141,12 +190,84 @@ class _PicHomePageState extends State<PicHomePage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Hitung dan masukkan jumlah ompreng yang diterima sekolah hari ini.',
+                  'Hitung dengan AI dari foto atau masukkan jumlah ompreng secara manual.',
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: (scanning || saving)
+                        ? null
+                        : () async {
+                            setModalState(() => scanning = true);
+                            final result = await _pickAndScanOmpreng(ctx);
+                            if (!ctx.mounted) return;
+                            setModalState(() {
+                              scanning = false;
+                              if (result != null) {
+                                scanResult = result;
+                                countCtrl.text = result.count.toString();
+                              }
+                            });
+                          },
+                    icon: scanning
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.document_scanner_rounded),
+                    label: Text(
+                      scanning
+                          ? 'Memindai foto ompreng...'
+                          : 'Scan Foto & Hitung Otomatis (AI)',
+                    ),
+                  ),
+                ),
+                if (scanResult != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Hasil AI: ${scanResult!.count} ompreng terdeteksi '
+                          '(akurasi ${(scanResult!.avgConfidence * 100).round()}%). '
+                          'Anda tetap bisa mengubah angka di bawah.',
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (scanResult!.annotatedImageBase64 != null) ...[
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              base64Decode(scanResult!.annotatedImageBase64!),
+                              height: 150,
+                              width: double.infinity,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
                 TextField(
                   controller: countCtrl,
                   keyboardType: TextInputType.number,
@@ -258,6 +379,8 @@ class _PicHomePageState extends State<PicHomePage> {
       text: _todayLog!.returnedNotes ?? '',
     );
     bool saving = false;
+    bool scanning = false;
+    OmprengScanResult? scanResult;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -297,7 +420,78 @@ class _PicHomePageState extends State<PicHomePage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: (scanning || saving)
+                          ? null
+                          : () async {
+                              setModalState(() => scanning = true);
+                              final result = await _pickAndScanOmpreng(ctx);
+                              if (!ctx.mounted) return;
+                              setModalState(() {
+                                scanning = false;
+                                if (result != null) {
+                                  scanResult = result;
+                                  retCtrl.text = result.count.toString();
+                                }
+                              });
+                            },
+                      icon: scanning
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.document_scanner_rounded),
+                      label: Text(
+                        scanning
+                            ? 'Memindai foto ompreng...'
+                            : 'Scan Foto Pengembalian (AI)',
+                      ),
+                    ),
+                  ),
+                  if (scanResult != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Hasil AI: ${scanResult!.count} ompreng terdeteksi '
+                            '(akurasi ${(scanResult!.avgConfidence * 100).round()}%).',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (scanResult!.annotatedImageBase64 != null) ...[
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                base64Decode(scanResult!.annotatedImageBase64!),
+                                height: 150,
+                                width: double.infinity,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
                   TextField(
                     controller: retCtrl,
                     keyboardType: TextInputType.number,
