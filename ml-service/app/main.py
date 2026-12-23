@@ -5,10 +5,11 @@ from typing import List, Optional, Dict, Any
 import numpy as np
 import pandas as pd
 import joblib
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from app.rag import generate_rag_answer
+from app.ompreng_detector import count_ompreng_from_bytes
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -256,3 +257,21 @@ async def chat_rag(request: ChatRequest):
     except Exception as exc:
         logger.error(f"Error pada /chat RAG: {exc}")
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.post("/predict/count-ompreng")
+async def predict_count_ompreng(
+    file: UploadFile = File(...),
+    conf: float = Query(default=0.35, ge=0.1, le=0.95),
+):
+    """Menghitung jumlah ompreng dari foto menggunakan model YOLO lokal (best.pt)."""
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="File gambar kosong.")
+    try:
+        return count_ompreng_from_bytes(content, conf_threshold=conf)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        logger.error(f"Error pada /predict/count-ompreng: {exc}")
+        raise HTTPException(status_code=500, detail=f"Gagal memproses gambar ompreng: {exc}")
