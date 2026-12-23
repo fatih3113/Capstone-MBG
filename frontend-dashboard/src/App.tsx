@@ -15,7 +15,6 @@ import InstitutionsPage from '@/pages/institutions';
 import SppgRegionsPage from '@/pages/SppgRegionsPage';
 import SppgVerificationPage from '@/pages/sppg-verification';
 import SppgProfilePage from '@/pages/SppgProfilePage';
-import TrayCheckPage from '@/pages/tray-check';
 import OmprengReportsPage from '@/pages/OmprengReportsPage';
 
 export default function App() {
@@ -40,7 +39,6 @@ export default function App() {
             <Route path="ompreng-reports" element={<OmprengReportsPage />} />
             <Route path="foods" element={<FoodsPage />} />
             <Route path="institutions" element={<InstitutionsPage />} />
-            <Route path="tray-check" element={<TrayCheckPage />} />
 
             {/* Hanya Super Admin */}
             <Route path="sppg" element={<RequireRole role="super"><SppgRegionsPage /></RequireRole>} />
