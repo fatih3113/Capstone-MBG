@@ -35,7 +35,7 @@ exports.validateLogin = [
     (0, express_validator_1.body)('email')
         .isEmail()
         .withMessage('Format email tidak valid')
-        .normalizeEmail(),
+        .normalizeEmail({ gmail_remove_dots: false }),
     (0, express_validator_1.body)('password')
         .notEmpty()
         .withMessage('Password tidak boleh kosong'),
@@ -45,21 +45,21 @@ exports.validateForgotPassword = [
     (0, express_validator_1.body)('email')
         .isEmail()
         .withMessage('Format email tidak valid')
-        .normalizeEmail(),
+        .normalizeEmail({ gmail_remove_dots: false }),
 ];
 // Validasi pengiriman OTP registrasi.
 exports.validateRegisterSendOtp = [
     (0, express_validator_1.body)('email')
         .isEmail()
         .withMessage('Format email tidak valid')
-        .normalizeEmail(),
+        .normalizeEmail({ gmail_remove_dots: false }),
 ];
 // Validasi verifikasi OTP registrasi.
 exports.validateRegisterVerifyOtp = [
     (0, express_validator_1.body)('email')
         .isEmail()
         .withMessage('Format email tidak valid')
-        .normalizeEmail(),
+        .normalizeEmail({ gmail_remove_dots: false }),
     (0, express_validator_1.body)('code')
         .isString()
         .trim()
@@ -76,7 +76,7 @@ exports.validateResetPassword = [
     (0, express_validator_1.body)('email')
         .isEmail()
         .withMessage('Format email tidak valid')
-        .normalizeEmail(),
+        .normalizeEmail({ gmail_remove_dots: false }),
     (0, express_validator_1.body)('code')
         .optional({ nullable: true })
         .isString()
@@ -164,7 +164,7 @@ exports.validateRegister = [
     (0, express_validator_1.body)('email')
         .isEmail()
         .withMessage('Format email tidak valid')
-        .normalizeEmail(),
+        .normalizeEmail({ gmail_remove_dots: false }),
     (0, express_validator_1.body)('password')
         .isLength({ min: 8 })
         .withMessage('Password minimal 8 karakter'),

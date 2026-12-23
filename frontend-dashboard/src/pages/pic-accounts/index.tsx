@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Pencil, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Check, Eye, EyeOff, Pencil, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react';
 import { picAccountsApi, schoolsApi } from '@/api/endpoints';
 import type { PicAccountItem, SchoolItem } from '@/types/api.types';
 
@@ -19,6 +19,7 @@ export default function PicAccountsPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [schoolId, setSchoolId] = useState('');
   const [accountStatus, setAccountStatus] = useState<'ACTIVE' | 'REJECTED'>('ACTIVE');
   const [saving, setSaving] = useState(false);
@@ -62,6 +63,7 @@ export default function PicAccountsPage() {
     setName('');
     setEmail('');
     setPassword('');
+    setShowPassword(false);
     setSchoolId('');
     setAccountStatus('ACTIVE');
     setFormErr('');
@@ -73,6 +75,7 @@ export default function PicAccountsPage() {
     setName(item.name);
     setEmail(item.email);
     setPassword('');
+    setShowPassword(false);
     setSchoolId(item.schoolId ?? '');
     setAccountStatus(item.accountStatus === 'REJECTED' ? 'REJECTED' : 'ACTIVE');
     setFormErr('');
@@ -283,13 +286,34 @@ export default function PicAccountsPage() {
                 <label className="form-label">
                   {modalMode === 'create' ? 'Password *' : 'Password Baru (opsional)'}
                 </label>
-                <input
-                  type="password"
-                  className="form-input"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={modalMode === 'create' ? 'Minimal 6 karakter' : 'Kosongkan jika tidak diubah'}
-                />
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-input"
+                    style={{ paddingRight: '2.5rem' }}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={modalMode === 'create' ? 'Minimal 6 karakter' : 'Kosongkan jika tidak diubah'}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                    style={{
+                      position: 'absolute',
+                      right: '0.6rem',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      color: 'var(--color-text-3, #64748b)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: 4,
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
 
               <div className="form-group">

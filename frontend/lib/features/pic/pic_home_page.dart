@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -50,7 +49,11 @@ class _PicHomePageState extends State<PicHomePage> {
     );
     if (picked == null) return null;
 
-    final res = await _service.scanOmprengImage(File(picked.path));
+    final bytes = await picked.readAsBytes();
+    final res = await _service.scanOmprengImage(
+      bytes,
+      filename: picked.name.isNotEmpty ? picked.name : 'ompreng.jpg',
+    );
     if (!res.success || res.data == null) {
       _showSnack(
         res.message.isNotEmpty
@@ -203,15 +206,22 @@ class _PicHomePageState extends State<PicHomePage> {
                         ? null
                         : () async {
                             setModalState(() => scanning = true);
-                            final result = await _pickAndScanOmpreng(ctx);
-                            if (!ctx.mounted) return;
-                            setModalState(() {
-                              scanning = false;
-                              if (result != null) {
-                                scanResult = result;
-                                countCtrl.text = result.count.toString();
+                            try {
+                              final result = await _pickAndScanOmpreng(ctx);
+                              if (!ctx.mounted) return;
+                              setModalState(() {
+                                if (result != null) {
+                                  scanResult = result;
+                                  countCtrl.text = result.count.toString();
+                                }
+                              });
+                            } catch (e) {
+                              _showSnack('Gagal memindai foto: $e', error: true);
+                            } finally {
+                              if (ctx.mounted) {
+                                setModalState(() => scanning = false);
                               }
-                            });
+                            }
                           },
                     icon: scanning
                         ? const SizedBox(
@@ -428,15 +438,22 @@ class _PicHomePageState extends State<PicHomePage> {
                           ? null
                           : () async {
                               setModalState(() => scanning = true);
-                              final result = await _pickAndScanOmpreng(ctx);
-                              if (!ctx.mounted) return;
-                              setModalState(() {
-                                scanning = false;
-                                if (result != null) {
-                                  scanResult = result;
-                                  retCtrl.text = result.count.toString();
+                              try {
+                                final result = await _pickAndScanOmpreng(ctx);
+                                if (!ctx.mounted) return;
+                                setModalState(() {
+                                  if (result != null) {
+                                    scanResult = result;
+                                    retCtrl.text = result.count.toString();
+                                  }
+                                });
+                              } catch (e) {
+                                _showSnack('Gagal memindai foto: $e', error: true);
+                              } finally {
+                                if (ctx.mounted) {
+                                  setModalState(() => scanning = false);
                                 }
-                              });
+                              }
                             },
                       icon: scanning
                           ? const SizedBox(

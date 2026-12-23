@@ -37,7 +37,7 @@ export const validateLogin = [
   body('email')
     .isEmail()
     .withMessage('Format email tidak valid')
-    .normalizeEmail(),
+    .normalizeEmail({ gmail_remove_dots: false }),
   body('password')
     .notEmpty()
     .withMessage('Password tidak boleh kosong'),
@@ -48,7 +48,7 @@ export const validateForgotPassword = [
   body('email')
     .isEmail()
     .withMessage('Format email tidak valid')
-    .normalizeEmail(),
+    .normalizeEmail({ gmail_remove_dots: false }),
 ];
 
 // Validasi pengiriman OTP registrasi.
@@ -56,7 +56,7 @@ export const validateRegisterSendOtp = [
   body('email')
     .isEmail()
     .withMessage('Format email tidak valid')
-    .normalizeEmail(),
+    .normalizeEmail({ gmail_remove_dots: false }),
 ];
 
 // Validasi verifikasi OTP registrasi.
@@ -64,7 +64,7 @@ export const validateRegisterVerifyOtp = [
   body('email')
     .isEmail()
     .withMessage('Format email tidak valid')
-    .normalizeEmail(),
+    .normalizeEmail({ gmail_remove_dots: false }),
   body('code')
     .isString()
     .trim()
@@ -82,7 +82,7 @@ export const validateResetPassword = [
   body('email')
     .isEmail()
     .withMessage('Format email tidak valid')
-    .normalizeEmail(),
+    .normalizeEmail({ gmail_remove_dots: false }),
   body('code')
     .optional({ nullable: true })
     .isString()
@@ -172,7 +172,7 @@ export const validateRegister = [
   body('email')
     .isEmail()
     .withMessage('Format email tidak valid')
-    .normalizeEmail(),
+    .normalizeEmail({ gmail_remove_dots: false }),
   body('password')
     .isLength({ min: 8 })
     .withMessage('Password minimal 8 karakter'),

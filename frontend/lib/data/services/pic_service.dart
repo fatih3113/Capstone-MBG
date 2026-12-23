@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/network/api_response.dart';
@@ -142,12 +142,15 @@ class PicService {
     }
   }
 
-  Future<ApiResponse<OmprengScanResult>> scanOmprengImage(File imageFile) async {
+  Future<ApiResponse<OmprengScanResult>> scanOmprengImage(
+    Uint8List imageBytes, {
+    String filename = 'ompreng.jpg',
+  }) async {
     try {
       final formData = FormData.fromMap({
-        'image': await MultipartFile.fromFile(
-          imageFile.path,
-          filename: imageFile.path.split(Platform.pathSeparator).last,
+        'image': MultipartFile.fromBytes(
+          imageBytes,
+          filename: filename.isNotEmpty ? filename : 'ompreng.jpg',
         ),
       });
       final res = await DioClient.instance.post(
@@ -165,6 +168,10 @@ class PicService {
     } on DioException catch (e) {
       return ApiResponse.error(
         message: _extractError(e, 'Gagal memindai foto ompreng.'),
+      );
+    } catch (e) {
+      return ApiResponse.error(
+        message: 'Gagal membaca file foto ompreng: $e',
       );
     }
   }
