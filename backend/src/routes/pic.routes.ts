@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
+import multer from 'multer';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { picMiddleware } from '../middleware/pic.middleware';
 import { PicController } from '../controllers/pic.controller';
@@ -7,10 +8,23 @@ import { PicController } from '../controllers/pic.controller';
 const router = Router();
 const controller = new PicController();
 
+const uploadScanImage = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('File harus berupa gambar (JPG/PNG).'));
+    }
+  },
+});
+
 router.use(authMiddleware, picMiddleware);
 
 router.get('/dashboard', controller.getDashboard);
 router.get('/ompreng', controller.getOmprengLogs);
+router.post('/ompreng/scan', uploadScanImage.single('image'), controller.scanOmpreng);
 
 router.post(
   '/ompreng/receive',

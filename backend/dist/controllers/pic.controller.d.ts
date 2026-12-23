@@ -22,6 +22,11 @@ export declare class PicController {
      */
     returnOmpreng: (req: PicRequest, res: Response, next: NextFunction) => Promise<void>;
     /**
+     * POST /api/v1/pic/ompreng/scan
+     * Meneruskan foto ompreng ke ml-service YOLO (best.pt) untuk menghitung jumlah ompreng otomatis.
+     */
+    scanOmpreng: (req: PicRequest, res: Response, next: NextFunction) => Promise<void>;
+    /**
      * GET /api/v1/pic/allergies
      * Daftar siswa di sekolah PIC yang memiliki alergi makanan.
      */

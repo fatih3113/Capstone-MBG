@@ -1,6 +1,11 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PicController = void 0;
+const axios_1 = __importDefault(require("axios"));
+const form_data_1 = __importDefault(require("form-data"));
 const client_1 = require("@prisma/client");
 const express_validator_1 = require("express-validator");
 const api_response_1 = require("../utils/api-response");
@@ -310,6 +315,48 @@ class PicController {
                 res.json(api_response_1.ApiResponse.success(serializeLog(updated), 'Pengembalian ompreng berhasil dicatat'));
             }
             catch (error) {
+                next(error);
+            }
+        };
+        /**
+         * POST /api/v1/pic/ompreng/scan
+         * Meneruskan foto ompreng ke ml-service YOLO (best.pt) untuk menghitung jumlah ompreng otomatis.
+         */
+        this.scanOmpreng = async (req, res, next) => {
+            try {
+                if (!req.file) {
+                    res.status(400).json(api_response_1.ApiResponse.error('Foto ompreng wajib diunggah.', 400));
+                    return;
+                }
+                const mlBase = (process.env.ML_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+                const form = new form_data_1.default();
+                form.append('file', req.file.buffer, {
+                    filename: req.file.originalname || 'ompreng.jpg',
+                    contentType: req.file.mimetype || 'image/jpeg',
+                });
+                const mlResp = await axios_1.default.post(`${mlBase}/predict/count-ompreng`, form, {
+                    headers: form.getHeaders(),
+                    timeout: 45000,
+                });
+                const data = mlResp.data;
+                res.json(api_response_1.ApiResponse.success({
+                    count: data.count ?? 0,
+                    avg_confidence: data.avg_confidence ?? 0,
+                    detections: data.detections ?? [],
+                    annotated_image_base64: data.annotated_image_base64 ?? null,
+                }, `Terdeteksi ${data.count ?? 0} ompreng dari foto.`));
+            }
+            catch (error) {
+                if (axios_1.default.isAxiosError(error)) {
+                    const status = error.response?.status;
+                    if (!status || status >= 500) {
+                        logger_1.logger.error(`[PIC] Error scan ompreng ML service: ${error.message}`);
+                        res.status(503).json(api_response_1.ApiResponse.error('Layanan AI hitung ompreng sedang tidak tersedia. Silakan isi jumlah secara manual.', 503));
+                        return;
+                    }
+                    res.status(status).json(api_response_1.ApiResponse.error(error.response?.data?.detail || 'Foto gagal diproses oleh AI.', status));
+                    return;
+                }
                 next(error);
             }
         };

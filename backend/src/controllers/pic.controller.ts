@@ -1,4 +1,6 @@
 import { Response, NextFunction } from 'express';
+import axios from 'axios';
+import FormData from 'form-data';
 import { PrismaClient } from '@prisma/client';
 import { validationResult } from 'express-validator';
 import { PicRequest } from '../middleware/pic.middleware';
@@ -375,6 +377,72 @@ export class PicController {
         ),
       );
     } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * POST /api/v1/pic/ompreng/scan
+   * Meneruskan foto ompreng ke ml-service YOLO (best.pt) untuk menghitung jumlah ompreng otomatis.
+   */
+  scanOmpreng = async (req: PicRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.file) {
+        res.status(400).json(ApiResponse.error('Foto ompreng wajib diunggah.', 400));
+        return;
+      }
+
+      const mlBase = (process.env.ML_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+      const form = new FormData();
+      form.append('file', req.file.buffer, {
+        filename: req.file.originalname || 'ompreng.jpg',
+        contentType: req.file.mimetype || 'image/jpeg',
+      });
+
+      const mlResp = await axios.post(`${mlBase}/predict/count-ompreng`, form, {
+        headers: form.getHeaders(),
+        timeout: 45000,
+      });
+
+      const data = mlResp.data as {
+        count?: number;
+        avg_confidence?: number;
+        detections?: unknown[];
+        annotated_image_base64?: string | null;
+      };
+
+      res.json(
+        ApiResponse.success(
+          {
+            count: data.count ?? 0,
+            avg_confidence: data.avg_confidence ?? 0,
+            detections: data.detections ?? [],
+            annotated_image_base64: data.annotated_image_base64 ?? null,
+          },
+          `Terdeteksi ${data.count ?? 0} ompreng dari foto.`,
+        ),
+      );
+    } catch (error: any) {
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status;
+        if (!status || status >= 500) {
+          logger.error(`[PIC] Error scan ompreng ML service: ${error.message}`);
+          res.status(503).json(
+            ApiResponse.error(
+              'Layanan AI hitung ompreng sedang tidak tersedia. Silakan isi jumlah secara manual.',
+              503,
+            ),
+          );
+          return;
+        }
+        res.status(status).json(
+          ApiResponse.error(
+            (error.response?.data as any)?.detail || 'Foto gagal diproses oleh AI.',
+            status,
+          ),
+        );
+        return;
+      }
       next(error);
     }
   };

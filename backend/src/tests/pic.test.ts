@@ -1,4 +1,5 @@
 import request from 'supertest';
+import axios from 'axios';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import app from '../index';
@@ -175,5 +176,35 @@ describe('PIC Sekolah API (/api/v1/pic)', () => {
       });
     expect(incRes.status).toBe(201);
     expect(incRes.body.data.status).toBe('OPEN');
+  });
+
+  it('memindai foto ompreng lewat ml-service (mock) dan menolak jika tanpa file', async () => {
+    const emptyRes = await request(app)
+      .post('/api/v1/pic/ompreng/scan')
+      .set('Authorization', `Bearer ${picToken}`);
+    expect(emptyRes.status).toBe(400);
+
+    const spy = jest.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: {
+        count: 10,
+        avg_confidence: 0.91,
+        detections: [{ label: 'ompreng', confidence: 0.91, bbox: [1, 2, 3, 4] }],
+        annotated_image_base64: 'ZmFrZQ==',
+      },
+    } as any);
+
+    const scanRes = await request(app)
+      .post('/api/v1/pic/ompreng/scan')
+      .set('Authorization', `Bearer ${picToken}`)
+      .attach('image', Buffer.from('fake-jpeg-bytes'), {
+        filename: 'rak.jpg',
+        contentType: 'image/jpeg',
+      });
+
+    expect(scanRes.status).toBe(200);
+    expect(scanRes.body.success).toBe(true);
+    expect(scanRes.body.data.count).toBe(10);
+    expect(scanRes.body.data.avg_confidence).toBe(0.91);
+    spy.mockRestore();
   });
 });
