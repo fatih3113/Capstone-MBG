@@ -53,6 +53,13 @@ def _get_embed_model() -> str:
     return os.environ.get("GEMINI_EMBED_MODEL", "gemini-embedding-001").strip() or "gemini-embedding-001"
 
 
+def _get_router_config() -> Tuple[str, str, str]:
+    base_url = os.environ.get("AI_BASE_URL", "").strip().rstrip("/")
+    api_key = os.environ.get("AI_API_KEY", "").strip()
+    model = os.environ.get("AI_MODEL", "").strip() or _get_chat_model()
+    return base_url, api_key, model
+
+
 def _load_chunks() -> List[Dict[str, str]]:
     """Membaca file .md/.txt di knowledge_base dan memecahnya per bagian/paragraf."""
     if not os.path.isdir(KB_DIR):
@@ -205,14 +212,115 @@ def retrieve_context(query: str, top_k: int = 4) -> Tuple[List[Dict[str, str]], 
     return _keyword_retrieve(query, chunks, top_k), "keyword"
 
 
+def _call_openai_compatible(
+    base_url: str,
+    api_key: str,
+    model_name: str,
+    system_instruction: str,
+    message: str,
+    history: Optional[List[Dict[str, str]]],
+) -> str:
+    messages: List[Dict[str, str]] = [{"role": "system", "content": system_instruction}]
+    if history:
+        for turn in history[-6:]:
+            role = "assistant" if turn.get("role") == "assistant" else "user"
+            txt = (turn.get("content") or "").strip()
+            if txt:
+                messages.append({"role": role, "content": txt})
+    messages.append({"role": "user", "content": message.strip()})
+
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    url = f"{base_url}/chat/completions"
+    payload = {
+        "model": model_name,
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": 700,
+        "stream": False,
+    }
+    resp = requests.post(url, json=payload, headers=headers, timeout=45)
+    if resp.status_code != 200:
+        raise RuntimeError(f"AI Router status {resp.status_code}: {resp.text[:250]}")
+
+    body_text = resp.text.strip()
+    if "text/event-stream" in (resp.headers.get("Content-Type") or "").lower() or body_text.startswith("data:"):
+        parts: List[str] = []
+        for raw_line in body_text.splitlines():
+            line = raw_line.strip()
+            if not line.startswith("data:"):
+                continue
+            chunk_str = line[5:].strip()
+            if not chunk_str or chunk_str == "[DONE]":
+                continue
+            try:
+                chunk = json.loads(chunk_str)
+                delta = (chunk.get("choices") or [{}])[0].get("delta", {})
+                if isinstance(delta.get("content"), str):
+                    parts.append(delta["content"])
+            except Exception:
+                continue
+        return "".join(parts).strip()
+
+    data = resp.json()
+    choices = data.get("choices") or []
+    if not choices:
+        return ""
+    return (choices[0].get("message", {}).get("content") or "").strip()
+
+
+def _call_gemini_direct(
+    api_key: str,
+    model_name: str,
+    system_instruction: str,
+    message: str,
+    history: Optional[List[Dict[str, str]]],
+) -> str:
+    contents: List[Dict[str, Any]] = []
+    if history:
+        for turn in history[-6:]:
+            role = "model" if turn.get("role") == "assistant" else "user"
+            txt = (turn.get("content") or "").strip()
+            if txt:
+                contents.append({"role": role, "parts": [{"text": txt}]})
+    contents.append({"role": "user", "parts": [{"text": message.strip()}]})
+
+    url = f"{GEMINI_API_BASE}/models/{model_name}:generateContent?key={api_key}"
+    payload = {
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": contents,
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 700,
+        },
+    }
+
+    resp = requests.post(url, json=payload, timeout=25)
+    if resp.status_code != 200:
+        logger.error(f"Gemini generateContent error {resp.status_code}: {resp.text[:300]}")
+        raise RuntimeError(f"Gemini API mengembalikan status {resp.status_code}")
+
+    data = resp.json()
+    candidates = data.get("candidates") or []
+    if not candidates:
+        return ""
+    parts = candidates[0].get("content", {}).get("parts") or []
+    return "".join(p.get("text", "") for p in parts).strip()
+
+
 def generate_rag_answer(
     message: str,
     history: Optional[List[Dict[str, str]]] = None,
     user_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    api_key = _get_api_key()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY belum dikonfigurasi di ml-service/.env")
+    router_base, router_key, router_model = _get_router_config()
+    gemini_key = _get_api_key()
+    if not router_base and not gemini_key:
+        raise RuntimeError(
+            "AI_BASE_URL maupun GEMINI_API_KEY belum dikonfigurasi di ml-service/.env"
+        )
 
     retrieved, mode = retrieve_context(message, top_k=4)
     sources = list(dict.fromkeys(c["source"] for c in retrieved))
@@ -256,37 +364,39 @@ def generate_rag_answer(
         f"=== KONTEKS PENGGUNA ===\n{dynamic_block}"
     )
 
-    contents: List[Dict[str, Any]] = []
-    if history:
-        for turn in history[-6:]:
-            role = "model" if turn.get("role") == "assistant" else "user"
-            txt = (turn.get("content") or "").strip()
-            if txt:
-                contents.append({"role": role, "parts": [{"text": txt}]})
-    contents.append({"role": "user", "parts": [{"text": message.strip()}]})
-
-    model_name = _get_chat_model()
-    url = f"{GEMINI_API_BASE}/models/{model_name}:generateContent?key={api_key}"
-    payload = {
-        "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": contents,
-        "generationConfig": {
-            "temperature": 0.3,
-            "maxOutputTokens": 700,
-        },
-    }
-
-    resp = requests.post(url, json=payload, timeout=25)
-    if resp.status_code != 200:
-        logger.error(f"Gemini generateContent error {resp.status_code}: {resp.text[:300]}")
-        raise RuntimeError(f"Gemini API mengembalikan status {resp.status_code}")
-
-    data = resp.json()
-    candidates = data.get("candidates") or []
+    used_model = router_model if router_base else _get_chat_model()
     answer = ""
-    if candidates:
-        parts = candidates[0].get("content", {}).get("parts") or []
-        answer = "".join(p.get("text", "") for p in parts).strip()
+
+    if router_base:
+        try:
+            answer = _call_openai_compatible(
+                router_base,
+                router_key,
+                router_model,
+                system_instruction,
+                message,
+                history,
+            )
+        except Exception as exc:
+            logger.warning(f"AI Router gagal ({exc}); cek fallback Gemini...")
+            if not gemini_key:
+                raise RuntimeError(f"AI Router gagal dihubungi: {exc}")
+            used_model = _get_chat_model()
+            answer = _call_gemini_direct(
+                gemini_key,
+                used_model,
+                system_instruction,
+                message,
+                history,
+            )
+    else:
+        answer = _call_gemini_direct(
+            gemini_key,
+            used_model,
+            system_instruction,
+            message,
+            history,
+        )
 
     if not answer:
         answer = "Maaf, saya belum bisa memproses pertanyaan tersebut saat ini. Silakan coba tanyakan hal lain seputar MBG atau gizi."
@@ -295,5 +405,5 @@ def generate_rag_answer(
         "answer": answer,
         "sources": sources,
         "retrieval_mode": mode,
-        "model": model_name,
+        "model": used_model,
     }

@@ -37,7 +37,8 @@ Konfigurasi di folder ini menggabungkan **Dashboard Web (`frontend-dashboard`)**
    - `DATABASE_URL` = connection string Neon Anda
    - `JWT_SECRET` = string acak panjang untuk backend mobile
    - `JWT_SECRET_DASHBOARD` = string acak berbeda untuk backend dashboard
-   - `GEMINI_API_KEY` = API key Gemini untuk chatbot RAG
+   - `GEMINI_API_KEY` = API key Gemini untuk chatbot RAG (dan embedding)
+   - *(Opsional untuk rotasi/multi-provider via 9Router/OpenRouter)* `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`
    - `GOOGLE_CLIENT_ID` = Web Client ID Google OAuth Anda
    - `ALLOWED_ORIGINS` = `https://<username>-<nama-space>.hf.space`
    - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` = kredensial SMTP untuk OTP & lupa password
