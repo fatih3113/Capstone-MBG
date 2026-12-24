@@ -1,5 +1,5 @@
 # =============================================================================
-# Lightweight Dockerfile untuk Render.com (Free Web Service, 512 MB RAM)
+# Lightweight 2-Stage Dockerfile untuk SnapDeploy / Render (Free, 512 MB RAM)
 # Menggabungkan:
 #   - frontend-dashboard (Nginx static SPA di /)
 #   - backend (Express Mobile API di /api/v1/)
@@ -10,9 +10,12 @@
 #   - ML Service berjalan terpisah di Hugging Face Gradio Space (ML_SERVICE_URL)
 # =============================================================================
 
-# ── Stage 1: Build Frontend Dashboard ────────────────────────────────────────
-FROM node:22-slim AS fe-builder
-WORKDIR /app
+# ── Stage 1: Build Frontend Dashboard + Backend Mobile + Backend Dashboard ───
+FROM node:22-slim AS builder
+RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+
+# 1) Frontend Dashboard
+WORKDIR /build/frontend-dashboard
 COPY frontend-dashboard/package*.json ./
 RUN npm ci
 COPY frontend-dashboard/ ./
@@ -20,25 +23,21 @@ ARG VITE_API_URL=/dashboard-api/v1
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
-# ── Stage 2: Build Backend Mobile (Express) ──────────────────────────────────
-FROM node:22-slim AS be-builder
-RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
+# 2) Backend Mobile (Express)
+WORKDIR /build/backend
 COPY backend/package*.json ./
 RUN npm ci
 COPY backend/ ./
 RUN npx prisma generate && npm run build && npm prune --omit=dev
 
-# ── Stage 3: Build Backend Dashboard (NestJS) ────────────────────────────────
-FROM node:22-slim AS bedash-builder
-RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
+# 3) Backend Dashboard (NestJS)
+WORKDIR /build/backend-dashboard
 COPY backend-dashboard/package*.json ./
 RUN npm ci
 COPY backend-dashboard/ ./
 RUN npx prisma generate && npm run build && npm prune --omit=dev
 
-# ── Stage 4: Final Runtime (Node.js + Nginx + Supervisor) ────────────────────
+# ── Stage 2: Final Runtime (Node.js + Nginx + Supervisor) ────────────────────
 FROM node:22-slim
 
 RUN apt-get update -y && apt-get install -y --no-install-recommends \
@@ -48,18 +47,18 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app/backend
-COPY --from=be-builder /app/package.json ./
-COPY --from=be-builder /app/dist ./dist
-COPY --from=be-builder /app/prisma ./prisma
-COPY --from=be-builder /app/node_modules ./node_modules
+COPY --from=builder /build/backend/package.json ./
+COPY --from=builder /build/backend/dist ./dist
+COPY --from=builder /build/backend/prisma ./prisma
+COPY --from=builder /build/backend/node_modules ./node_modules
 
 WORKDIR /app/backend-dashboard
-COPY --from=bedash-builder /app/package.json ./
-COPY --from=bedash-builder /app/dist ./dist
-COPY --from=bedash-builder /app/prisma ./prisma
-COPY --from=bedash-builder /app/node_modules ./node_modules
+COPY --from=builder /build/backend-dashboard/package.json ./
+COPY --from=builder /build/backend-dashboard/dist ./dist
+COPY --from=builder /build/backend-dashboard/prisma ./prisma
+COPY --from=builder /build/backend-dashboard/node_modules ./node_modules
 
-COPY --from=fe-builder /app/dist /var/www/dashboard
+COPY --from=builder /build/frontend-dashboard/dist /var/www/dashboard
 
 COPY deploy/render/nginx.conf.template /etc/nginx/sites-available/default.template
 COPY deploy/render/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
