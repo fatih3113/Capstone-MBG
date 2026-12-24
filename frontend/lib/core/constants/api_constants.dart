@@ -14,10 +14,15 @@ class ApiConstants {
   //   return 'http://192.168.0.113:$_port';
   static const String _port = '3000';
 
-  // baseUrl: getter alamat server utama backend, disesuaikan untuk pengujian lokal.
+  // URL server backend production bisa disuntikkan saat build/run:
+  //   flutter build apk --release --dart-define=API_BASE_URL=https://nama-space.hf.space
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  // baseUrl: getter alamat server utama backend, default ke localhost:3000 untuk pengujian lokal.
   static String get baseUrl {
-    // Dengan ADB reverse, semua platform pakai localhost
-    // return 'http://192.168.56.101:$_port'; // For VPS
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl.replaceFirst(RegExp(r'/+$'), '');
+    }
     return 'http://localhost:$_port';
   }
 
