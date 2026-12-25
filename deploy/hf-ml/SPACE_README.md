@@ -4,7 +4,7 @@ emoji: 🍱
 colorFrom: green
 colorTo: blue
 sdk: gradio
-app_file: app.py
+app_file: webui.py
 pinned: false
 ---
 

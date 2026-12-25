@@ -17,7 +17,13 @@ if ($LASTEXITCODE -ge 8) {
     throw "robocopy gagal dengan kode $LASTEXITCODE"
 }
 
-Copy-Item (Join-Path $PSScriptRoot "app.py") (Join-Path $TargetDir "app.py") -Force
+if (Test-Path (Join-Path $TargetDir "app.py")) {
+    Remove-Item (Join-Path $TargetDir "app.py") -Force
+}
+if (Test-Path (Join-Path $TargetDir "Dockerfile")) {
+    Remove-Item (Join-Path $TargetDir "Dockerfile") -Force
+}
+Copy-Item (Join-Path $PSScriptRoot "webui.py") (Join-Path $TargetDir "webui.py") -Force
 Copy-Item (Join-Path $PSScriptRoot "SPACE_README.md") (Join-Path $TargetDir "README.md") -Force
 Copy-Item (Join-Path $PSScriptRoot "packages.txt") (Join-Path $TargetDir "packages.txt") -Force
 
