@@ -1,0 +1,43 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: mbg-backend
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+    volumes:
+      - backend_uploads:/app/uploads
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  backend-dashboard:
+    build:
+      context: ./backend-dashboard
+    container_name: mbg-backend-dashboard
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      PORT: 4000
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:4000:4000"
+
+  frontend-dashboard:
+    build:
+      context: ./frontend-dashboard
+      args:
+        VITE_API_URL: /dashboard-api/v1
+    container_name: mbg-frontend-dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:80"
+    depends_on:
+      - backend-dashboard
+
+volumes:
+  backend_uploads:
