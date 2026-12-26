@@ -1,6 +1,6 @@
 import { useEffect, useState, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, UserPlus, Truck, MessageSquare, BarChart3, CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff, UserPlus, Truck, MessageSquare, BarChart3, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { authApi } from '@/api/endpoints';
 import RegionCombobox from '@/components/ui/RegionCombobox';
 import { useIndonesiaRegions } from '@/hooks/useIndonesiaRegions';
@@ -22,8 +22,8 @@ const INITIAL: FormState = {
   kapasitasPorsi: '',
 };
 
-/** Validasi sisi klien (backend tetap memvalidasi ulang). Mengembalikan pesan error atau ''. */
-function validate(f: FormState, verifiedToken: string): string {
+/** Validasi langkah 1 (Akun Admin). Mengembalikan pesan error atau ''. */
+function validateStep1(f: FormState, verifiedToken: string): string {
   if (f.name.trim().length < 3) return 'Nama minimal 3 karakter.';
   if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return 'Format email tidak valid.';
   if (!verifiedToken) return 'Silakan verifikasi email dengan kode OTP terlebih dahulu.';
@@ -32,6 +32,11 @@ function validate(f: FormState, verifiedToken: string): string {
     return 'Password harus mengandung huruf dan angka.';
   }
   if (f.password !== f.confirmPassword) return 'Konfirmasi password tidak sama.';
+  return '';
+}
+
+/** Validasi langkah 2 (Data SPPG). Mengembalikan pesan error atau ''. */
+function validateStep2(f: FormState): string {
   if (f.sppgNama.trim().length < 3) return 'Nama SPPG minimal 3 karakter.';
   if (!f.provinsi.trim() || !f.kabupatenKota.trim() || !f.kecamatan.trim() || !f.kelurahanDesa.trim()) {
     return 'Provinsi, kabupaten/kota, kecamatan, dan kelurahan/desa wajib diisi.';
@@ -46,6 +51,7 @@ function validate(f: FormState, verifiedToken: string): string {
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const [step, setStep] = useState<1 | 2>(1);
   const [form, setForm] = useState<FormState>(INITIAL);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -128,12 +134,21 @@ export default function RegisterPage() {
     }
   };
 
+  const handleNextStep = () => {
+    setError('');
+    const problem = validateStep1(form, verifiedToken);
+    if (problem) { setError(problem); return; }
+    setStep(2);
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
 
-    const problem = validate(form, verifiedToken);
-    if (problem) { setError(problem); return; }
+    const problem1 = validateStep1(form, verifiedToken);
+    if (problem1) { setStep(1); setError(problem1); return; }
+    const problem2 = validateStep2(form);
+    if (problem2) { setError(problem2); return; }
 
     const payload: RegisterSppgPayload = {
       name: form.name.trim(),
@@ -192,10 +207,33 @@ export default function RegisterPage() {
 
           <h1 className="login-v2__title">Daftar Admin SPPG</h1>
           <p className="login-v2__subtitle">
-            Isi data akun dan SPPG Anda. Akun baru dapat dipakai setelah disetujui Super Admin.
+            {step === 1
+              ? 'Langkah 1 dari 2: Buat akun admin dan verifikasi email Anda.'
+              : 'Langkah 2 dari 2: Lengkapi profil dan lokasi SPPG Anda.'}
           </p>
 
+          <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+            <div style={{
+              flex: 1, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 600,
+              textAlign: 'center',
+              background: step === 1 ? '#4f46e5' : '#eef2ff',
+              color: step === 1 ? '#fff' : '#4338ca',
+            }}>
+              1. Buat Akun
+            </div>
+            <div style={{
+              flex: 1, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 600,
+              textAlign: 'center',
+              background: step === 2 ? '#4f46e5' : '#f1f5f9',
+              color: step === 2 ? '#fff' : '#64748b',
+            }}>
+              2. Data SPPG
+            </div>
+          </div>
+
           <form className="lv2-form" onSubmit={handleSubmit} noValidate>
+            {step === 1 && (
+            <>
             <p className="reg-section">Akun Admin</p>
             <div className="reg-grid">
               <div className="lv2-field reg-full">
@@ -292,6 +330,16 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            {error && <div className="lv2-alert" role="alert">{error}</div>}
+
+            <button type="button" className="lv2-btn" onClick={handleNextStep}>
+              Lanjut ke Data SPPG <ArrowRight size={18} />
+            </button>
+            </>
+            )}
+
+            {step === 2 && (
+            <>
             <p className="reg-section">Data SPPG</p>
             <div className="reg-grid">
               <div className="lv2-field reg-full">
@@ -414,9 +462,22 @@ export default function RegisterPage() {
 
             {error && <div className="lv2-alert" role="alert">{error}</div>}
 
-            <button type="submit" className="lv2-btn" disabled={isLoading}>
-              {isLoading ? <span className="lv2-spinner" /> : (<><UserPlus size={18} /> Kirim Pendaftaran</>)}
-            </button>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                style={{ height: 46, padding: '0 18px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                disabled={isLoading}
+                onClick={() => { setError(''); setStep(1); }}
+              >
+                <ArrowLeft size={18} /> Kembali
+              </button>
+              <button type="submit" className="lv2-btn" style={{ flex: 1, marginTop: 0 }} disabled={isLoading}>
+                {isLoading ? <span className="lv2-spinner" /> : (<><UserPlus size={18} /> Kirim Pendaftaran</>)}
+              </button>
+            </div>
+            </>
+            )}
           </form>
 
           <p className="lv2-switch">

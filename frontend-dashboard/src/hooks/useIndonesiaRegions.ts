@@ -168,3 +168,49 @@ export function useIndonesiaRegions(
     apiFailed,
   };
 }
+
+let allKabupatenCache: string[] | null = null;
+
+/**
+ * Mengambil seluruh daftar Kabupaten/Kota se-Indonesia sekali (di-cache di memori)
+ * untuk dropdown Kota/Kabupaten pada form Sekolah & Posyandu.
+ */
+export function useAllKabupaten() {
+  const [kabupatenList, setKabupatenList] = useState<string[]>(allKabupatenCache ?? []);
+  const [loading, setLoading] = useState(allKabupatenCache === null);
+  const [apiFailed, setApiFailed] = useState(false);
+
+  useEffect(() => {
+    if (allKabupatenCache) return;
+    let cancelled = false;
+    setLoading(true);
+    fetchRegionList(`${BASE_URL}/provinces.json`)
+      .then((provs) =>
+        Promise.all(
+          provs.map((p) =>
+            fetchRegionList(`${BASE_URL}/regencies/${p.id}.json`).catch(() => [] as RegionItem[]),
+          ),
+        ),
+      )
+      .then((groups) => {
+        if (cancelled) return;
+        const unique = Array.from(new Set(groups.flat().map((r) => r.name))).sort((a, b) =>
+          a.localeCompare(b, 'id'),
+        );
+        allKabupatenCache = unique;
+        setKabupatenList(unique);
+        setApiFailed(unique.length === 0);
+      })
+      .catch(() => {
+        if (!cancelled) setApiFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { kabupatenList, loading, apiFailed };
+}

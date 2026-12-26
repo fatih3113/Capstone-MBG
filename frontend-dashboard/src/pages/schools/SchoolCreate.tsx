@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { schoolsApi, sppgApi } from '@/api/endpoints';
 import { X, Check } from 'lucide-react';
+import RegionCombobox from '@/components/ui/RegionCombobox';
+import { useAllKabupaten } from '@/hooks/useIndonesiaRegions';
 import { SEKOLAH_LEVELS, POSYANDU_LEVELS, emptySchoolForm } from './types';
 import type { SchoolForm } from './types';
 import type { SppgItem, InstitutionType } from '@/types/api.types';
@@ -23,6 +25,7 @@ export default function SchoolCreate({ type, onSuccess, onClose }: SchoolCreateP
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [sppgOptions, setSppgOptions] = useState<SppgItem[]>([]);
+  const { kabupatenList, loading: loadingKab, apiFailed: kabApiFailed } = useAllKabupaten();
 
   useEffect(() => {
     sppgApi.list({ isActive: 'true', limit: 100 })
@@ -85,8 +88,19 @@ export default function SchoolCreate({ type, onSuccess, onClose }: SchoolCreateP
 
           <div className="form-group">
             <label className="form-label" htmlFor="sch-city">Kota / Kabupaten</label>
-            <input id="sch-city" className="form-input" value={form.city} placeholder="cth. Jakarta Selatan"
-              onChange={(e) => setForm({ ...form, city: e.target.value })} />
+            {kabApiFailed && kabupatenList.length === 0 ? (
+              <input id="sch-city" className="form-input" value={form.city} placeholder="cth. Kabupaten Brebes"
+                onChange={(e) => setForm({ ...form, city: e.target.value })} />
+            ) : (
+              <RegionCombobox
+                id="sch-city"
+                value={form.city}
+                options={kabupatenList}
+                placeholder={loadingKab ? 'Memuat daftar kabupaten/kota...' : 'Ketik / pilih Kota / Kabupaten'}
+                disabled={loadingKab}
+                onChange={(val) => setForm({ ...form, city: val })}
+              />
+            )}
           </div>
 
           <div className="form-group">

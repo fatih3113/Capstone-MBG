@@ -7,3 +7,4 @@ backend-dashboard/tsconfig.tsbuildinfo
 __pycache__/
 *.pyc
 
+ml-service/venv/
