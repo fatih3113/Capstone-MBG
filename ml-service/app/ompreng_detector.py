@@ -17,6 +17,7 @@ OMP_MODEL_PATH = os.path.join(MODELS_DIR, "best.pt")
 
 _yolo_model: Optional[Any] = None
 _model_error: Optional[str] = None
+_http = requests.Session()
 
 
 def _get_model():
@@ -65,7 +66,7 @@ def _count_with_gemini_vision(img: Image.Image) -> Optional[int]:
         "generationConfig": {"temperature": 0.1, "maxOutputTokens": 40},
     }
     try:
-        resp = requests.post(url, json=payload, timeout=15)
+        resp = _http.post(url, json=payload, timeout=8)
         if resp.status_code != 200:
             logger.warning(f"Gemini Vision status {resp.status_code}: {resp.text[:180]}")
             return None
@@ -94,8 +95,11 @@ def count_ompreng_from_bytes(
     model = _get_model()
 
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    # Perkecil foto resolusi tinggi dari kamera HP agar inferensi CPU & encoding JPEG jauh lebih cepat
+    if max(img.size) > 960:
+        img.thumbnail((960, 960), Image.Resampling.BILINEAR)
     device = os.getenv("YOLO_DEVICE", "cpu")
-    results = model.predict(source=img, conf=conf_threshold, device=device, verbose=False)
+    results = model.predict(source=img, conf=conf_threshold, imgsz=640, device=device, verbose=False)
     res = results[0]
 
     detections: List[Dict[str, Any]] = []
@@ -124,7 +128,7 @@ def count_ompreng_from_bytes(
         rgb = plotted[:, :, ::-1]
         pil_out = Image.fromarray(rgb)
         buf = io.BytesIO()
-        pil_out.save(buf, format="JPEG", quality=82)
+        pil_out.save(buf, format="JPEG", quality=72)
         annotated_base64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
     avg_conf = round(sum(confs) / len(confs), 4) if confs else 0.0
