@@ -40,7 +40,8 @@ def count_ompreng_from_bytes(
     model = _get_model()
 
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    results = model.predict(source=img, conf=conf_threshold, verbose=False)
+    device = os.getenv("YOLO_DEVICE", "cpu")
+    results = model.predict(source=img, conf=conf_threshold, device=device, verbose=False)
     res = results[0]
 
     detections: List[Dict[str, Any]] = []
