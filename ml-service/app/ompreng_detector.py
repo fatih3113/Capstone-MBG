@@ -1,9 +1,12 @@
 import base64
 import io
+import json
 import logging
 import os
+import re
 from typing import Any, Dict, List, Optional
 
+import requests
 from PIL import Image
 
 logger = logging.getLogger("ml-service.ompreng")
@@ -31,12 +34,63 @@ def _get_model():
     return _yolo_model
 
 
+def _count_with_gemini_vision(img: Image.Image) -> Optional[int]:
+    """Hitung jumlah ompreng via Gemini Vision API (gambar dikompres max 768px agar hemat token)."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    thumb = img.copy()
+    thumb.thumbnail((768, 768))
+    buf = io.BytesIO()
+    thumb.save(buf, format="JPEG", quality=75)
+    b64_img = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    model_name = os.getenv("GEMINI_VISION_MODEL", os.getenv("GEMINI_MODEL", "gemini-2.5-flash")).strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+    prompt = (
+        "Hitung jumlah wadah/ompreng makan stainless steel yang terlihat pada foto ini "
+        "(baik yang tersusun bertumpuk maupun berjajar). "
+        'Balas HANYA dengan JSON valid persis seperti ini tanpa teks lain: {"count": <angka_bulat>}'
+    )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": b64_img}},
+                ]
+            }
+        ],
+        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 40},
+    }
+    try:
+        resp = requests.post(url, json=payload, timeout=15)
+        if resp.status_code != 200:
+            logger.warning(f"Gemini Vision status {resp.status_code}: {resp.text[:180]}")
+            return None
+        data = resp.json()
+        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts).strip()
+        match = re.search(r"\{.*\}", text, re.DOTALL)
+        if match:
+            parsed = json.loads(match.group(0))
+            val = int(parsed.get("count"))
+            return max(0, val)
+        digits = re.search(r"\b(\d+)\b", text)
+        if digits:
+            return max(0, int(digits.group(1)))
+    except Exception as exc:
+        logger.warning(f"Gemini Vision fallback gagal: {exc}")
+    return None
+
+
 def count_ompreng_from_bytes(
     image_bytes: bytes,
     conf_threshold: float = 0.35,
     include_annotated: bool = True,
 ) -> Dict[str, Any]:
-    """Menjalankan deteksi YOLO lokal pada foto ompreng dan mengembalikan jumlah serta bounding box."""
+    """Menjalankan deteksi YOLO lokal + Smart Hybrid Gemini Vision saat hasil YOLO kosong/ragu."""
     model = _get_model()
 
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
@@ -74,11 +128,23 @@ def count_ompreng_from_bytes(
         annotated_base64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
     avg_conf = round(sum(confs) / len(confs), 4) if confs else 0.0
+    final_count = len(detections)
+    source = "yolo"
+
+    # Smart Hybrid: panggil Gemini Vision hanya jika YOLO kosong atau confidence rata-rata < 0.65
+    if final_count == 0 or avg_conf < 0.65:
+        vision_count = _count_with_gemini_vision(img)
+        if vision_count is not None and vision_count > 0:
+            final_count = vision_count
+            if avg_conf == 0.0:
+                avg_conf = 0.85
+            source = "yolo+vision"
 
     return {
-        "count": len(detections),
+        "count": final_count,
         "avg_confidence": avg_conf,
         "detections": detections,
         "annotated_image_base64": annotated_base64,
         "model_path": "models/best.pt",
+        "detection_source": source,
     }
