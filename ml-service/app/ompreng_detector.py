@@ -47,7 +47,10 @@ def _count_with_gemini_vision(img: Image.Image) -> Optional[int]:
     thumb.save(buf, format="JPEG", quality=75)
     b64_img = base64.b64encode(buf.getvalue()).decode("ascii")
 
-    model_name = os.getenv("GEMINI_VISION_MODEL", os.getenv("GEMINI_MODEL", "gemini-2.5-flash")).strip()
+    model_name = os.getenv(
+        "GEMINI_VISION_MODEL",
+        os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+    ).strip()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
     prompt = (
         "Hitung jumlah ompreng (wadah makan stainless steel) yang terlihat pada foto ini "
@@ -64,7 +67,7 @@ def _count_with_gemini_vision(img: Image.Image) -> Optional[int]:
                 ]
             }
         ],
-        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 40},
+        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 256},
     }
     try:
         resp = _http.post(url, json=payload, timeout=8)
@@ -143,8 +146,8 @@ def count_ompreng_from_bytes(
     final_count = len(detections)
     source = "yolo"
 
-    # Smart Hybrid: panggil Gemini Vision jika YOLO kosong atau confidence rata-rata < 0.80
-    if final_count == 0 or avg_conf < 0.80:
+    # Smart Hybrid: panggil Gemini Vision jika YOLO kosong atau confidence rata-rata < 0.85
+    if final_count == 0 or avg_conf < 0.85:
         vision_count = _count_with_gemini_vision(img)
         if vision_count is not None and vision_count > 0:
             final_count = vision_count
