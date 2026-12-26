@@ -50,8 +50,9 @@ def _count_with_gemini_vision(img: Image.Image) -> Optional[int]:
     model_name = os.getenv("GEMINI_VISION_MODEL", os.getenv("GEMINI_MODEL", "gemini-2.5-flash")).strip()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
     prompt = (
-        "Hitung jumlah wadah/ompreng makan stainless steel yang terlihat pada foto ini "
-        "(baik yang tersusun bertumpuk maupun berjajar). "
+        "Hitung jumlah ompreng (wadah makan stainless steel) yang terlihat pada foto ini "
+        "secara teliti dari paling atas sampai paling bawah. Setiap 1 tingkat/susunan ompreng dihitung 1, "
+        "jangan menghitung 1 ompreng dua kali. "
         'Balas HANYA dengan JSON valid persis seperti ini tanpa teks lain: {"count": <angka_bulat>}'
     )
     payload = {
@@ -99,7 +100,14 @@ def count_ompreng_from_bytes(
     if max(img.size) > 960:
         img.thumbnail((960, 960), Image.Resampling.BILINEAR)
     device = os.getenv("YOLO_DEVICE", "cpu")
-    results = model.predict(source=img, conf=conf_threshold, imgsz=640, device=device, verbose=False)
+    results = model.predict(
+        source=img,
+        conf=conf_threshold,
+        iou=0.45,
+        imgsz=640,
+        device=device,
+        verbose=False,
+    )
     res = results[0]
 
     detections: List[Dict[str, Any]] = []
@@ -135,8 +143,8 @@ def count_ompreng_from_bytes(
     final_count = len(detections)
     source = "yolo"
 
-    # Smart Hybrid: panggil Gemini Vision hanya jika YOLO kosong atau confidence rata-rata < 0.65
-    if final_count == 0 or avg_conf < 0.65:
+    # Smart Hybrid: panggil Gemini Vision jika YOLO kosong atau confidence rata-rata < 0.80
+    if final_count == 0 or avg_conf < 0.80:
         vision_count = _count_with_gemini_vision(img)
         if vision_count is not None and vision_count > 0:
             final_count = vision_count
