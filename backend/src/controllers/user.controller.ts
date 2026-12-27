@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { PrismaClient } from '@prisma/client';
 import multer from 'multer';
+import fs from 'fs';
 import path from 'path';
 import { ApiResponse } from '../utils/api-response';
 import { JwtRequest } from '../middleware/auth.middleware';
@@ -9,8 +10,12 @@ import { parseAllergyInput, allergyDbFields, toAllergyResponse } from '../utils/
 const prisma = new PrismaClient();
 
 // Multer config untuk upload profile picture
+const PROFILE_UPLOAD_DIR = path.join('uploads', 'profiles');
 const storage = multer.diskStorage({
-  destination: (_, __, cb) => cb(null, 'uploads/profiles/'),
+  destination: (_, __, cb) => {
+    fs.mkdirSync(PROFILE_UPLOAD_DIR, { recursive: true });
+    cb(null, PROFILE_UPLOAD_DIR);
+  },
   filename: (req: JwtRequest, file, cb) => {
     const ext = path.extname(file.originalname);
     cb(null, `profile_${req.userId}_${Date.now()}${ext}`);
