@@ -6,13 +6,13 @@ import StatCard from '@/components/ui/StatCard';
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   OPEN: { label: 'Menunggu (OPEN)', cls: 'badge--red' },
-  INVESTIGATING: { label: 'Ditangani', cls: 'badge--amber' },
+  INVESTIGATING: { label: 'Ditangani', cls: 'badge--orange' },
   RESOLVED: { label: 'Selesai', cls: 'badge--green' },
 };
 
 const SEVERITY_BADGE: Record<string, { label: string; cls: string }> = {
   LOW: { label: 'Rendah (LOW)', cls: 'badge--blue' },
-  MEDIUM: { label: 'Sedang (MEDIUM)', cls: 'badge--amber' },
+  MEDIUM: { label: 'Sedang (MEDIUM)', cls: 'badge--orange' },
   HIGH: { label: 'Tinggi (HIGH)', cls: 'badge--red' },
   CRITICAL: { label: 'Kritis (CRITICAL)', cls: 'badge--red' },
 };
@@ -121,33 +121,39 @@ export default function IncidentsPage() {
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <div className="filter-bar">
-          <div className="filter-bar__search">
-            <Search size={16} />
+      <div className="filter-bar">
+        <div className="filter-bar__group" style={{ flex: 1, minWidth: '220px' }}>
+          <label className="filter-bar__label">Cari Sekolah / Pelapor / Deskripsi</label>
+          <div className="search-input-wrap">
+            <Search size={15} className="search-icon" />
             <input
               type="text"
-              placeholder="Cari sekolah, pelapor, atau deskripsi insiden..."
+              className="form-input form-input--sm search-input"
+              placeholder="Nama sekolah, pelapor, atau deskripsi..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
           </div>
+        </div>
+        <div className="filter-bar__group">
+          <label className="filter-bar__label">Status</label>
           <select
-            className="form-input"
+            className="form-input form-input--sm"
             value={status}
             onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-            style={{ width: 'auto', minWidth: 160 }}
           >
             <option value="">Semua Status</option>
             <option value="OPEN">Menunggu (OPEN)</option>
             <option value="INVESTIGATING">Ditangani</option>
             <option value="RESOLVED">Selesai</option>
           </select>
+        </div>
+        <div className="filter-bar__group">
+          <label className="filter-bar__label">Tingkat</label>
           <select
-            className="form-input"
+            className="form-input form-input--sm"
             value={severity}
             onChange={(e) => { setSeverity(e.target.value); setPage(1); }}
-            style={{ width: 'auto', minWidth: 160 }}
           >
             <option value="">Semua Tingkat</option>
             <option value="LOW">Rendah (LOW)</option>
@@ -160,101 +166,108 @@ export default function IncidentsPage() {
 
       {error && <div className="alert alert--error">{error}</div>}
 
-      <div className="card">
-        {loading ? (
-          <div className="loading-state">Memuat laporan insiden...</div>
-        ) : records.length === 0 ? (
-          <div className="empty-state">
-            <ShieldAlert size={36} />
-            <p>Belum ada laporan insiden yang masuk.</p>
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
+      {loading ? (
+        <div className="loading-box"><div className="spinner" /><p>Memuat laporan insiden...</p></div>
+      ) : (
+        <>
+          <div className="table-wrapper">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>Tanggal</th>
                   <th>Sekolah / Pelapor</th>
                   <th>Tingkat</th>
-                  <th>Terdampak</th>
+                  <th style={{ textAlign: 'center' }}>Terdampak</th>
                   <th>Deskripsi Insiden</th>
                   <th>Status</th>
                   <th>Tindakan</th>
                 </tr>
               </thead>
               <tbody>
-                {records.map((r) => {
-                  const st = STATUS_BADGE[r.status] ?? { label: r.status, cls: 'badge--gray' };
-                  const sv = SEVERITY_BADGE[r.severity] ?? { label: r.severity, cls: 'badge--gray' };
-                  const busy = updatingId === r.id;
-                  return (
-                    <tr key={r.id}>
-                      <td>{new Date(r.incidentDate).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</td>
-                      <td>
-                        <strong>{r.school?.name ?? r.sppg?.nama ?? '—'}</strong>
-                        <div className="text-muted" style={{ fontSize: 12 }}>
-                          Pelapor: {r.reporter?.name ?? '—'}
-                        </div>
-                      </td>
-                      <td><span className={`badge ${sv.cls}`}>{sv.label}</span></td>
-                      <td>{r.affectedCount} siswa</td>
-                      <td style={{ maxWidth: 280 }}>{r.description}</td>
-                      <td><span className={`badge ${st.cls}`}>{st.label}</span></td>
-                      <td>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          {r.status === 'OPEN' && (
-                            <button
-                              className="btn btn--ghost"
-                              style={{ padding: '4px 10px', fontSize: 12 }}
-                              disabled={busy}
-                              onClick={() => handleStatusChange(r.id, 'INVESTIGATING')}
-                            >
-                              Tangani
-                            </button>
-                          )}
-                          {r.status !== 'RESOLVED' && (
-                            <button
-                              className="btn btn--primary"
-                              style={{ padding: '4px 10px', fontSize: 12 }}
-                              disabled={busy}
-                              onClick={() => handleStatusChange(r.id, 'RESOLVED')}
-                            >
-                              Selesaikan
-                            </button>
-                          )}
-                          {r.status === 'RESOLVED' && (
-                            <span className="text-muted" style={{ fontSize: 12 }}>Sudah selesai</span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {records.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-3)' }}>
+                      Belum ada laporan insiden yang masuk.
+                    </td>
+                  </tr>
+                ) : (
+                  records.map((r) => {
+                    const st = STATUS_BADGE[r.status] ?? { label: r.status, cls: 'badge--neutral' };
+                    const sv = SEVERITY_BADGE[r.severity] ?? { label: r.severity, cls: 'badge--neutral' };
+                    const busy = updatingId === r.id;
+                    return (
+                      <tr key={r.id}>
+                        <td>
+                          {new Date(r.incidentDate).toLocaleDateString('id-ID', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </td>
+                        <td>
+                          <strong>{r.school?.name ?? r.sppg?.nama ?? '—'}</strong>
+                          <div className="row-sub">Pelapor: {r.reporter?.name ?? '—'}</div>
+                        </td>
+                        <td><span className={`badge ${sv.cls}`}>{sv.label}</span></td>
+                        <td style={{ textAlign: 'center' }}><strong>{r.affectedCount}</strong> siswa</td>
+                        <td style={{ maxWidth: 280 }}>{r.description}</td>
+                        <td><span className={`badge ${st.cls}`}>{st.label}</span></td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {r.status === 'OPEN' && (
+                              <button
+                                className="btn btn--ghost btn--sm"
+                                disabled={busy}
+                                onClick={() => handleStatusChange(r.id, 'INVESTIGATING')}
+                              >
+                                Tangani
+                              </button>
+                            )}
+                            {r.status !== 'RESOLVED' ? (
+                              <button
+                                className="btn btn--primary btn--sm"
+                                disabled={busy}
+                                onClick={() => handleStatusChange(r.id, 'RESOLVED')}
+                              >
+                                Selesaikan
+                              </button>
+                            ) : (
+                              <span className="row-sub">Sudah selesai</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
-        )}
 
-        {totalPages > 1 && (
-          <div className="pagination">
-            <button
-              className="btn btn--ghost"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Sebelumnya
-            </button>
-            <span>Halaman {page} dari {totalPages}</span>
-            <button
-              className="btn btn--ghost"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Berikutnya
-            </button>
+          <div className="table-footer">
+            <p className="table-footer__count">Total <strong>{total}</strong> laporan</p>
+            {totalPages > 1 && (
+              <div className="pagination">
+                <button
+                  className="btn btn--ghost btn--sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  ← Sebelumnya
+                </button>
+                <span className="pagination__info">{page} / {totalPages}</span>
+                <button
+                  className="btn btn--ghost btn--sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya →
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }
