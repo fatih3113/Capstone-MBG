@@ -422,6 +422,32 @@ export interface OmprengReportItem {
   picUser: { id: string; name: string; email: string } | null;
 }
 
+// ── Insiden Keamanan Pangan ──────────────────────────────────────────
+export interface IncidentSummary {
+  total: number;
+  open: number;
+  investigating: number;
+  resolved: number;
+  totalAffected: number;
+}
+
+export interface IncidentItem {
+  id: string;
+  sppgId: string;
+  schoolId: string | null;
+  reportedBy: string;
+  incidentDate: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | string;
+  affectedCount: number;
+  description: string;
+  status: 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | string;
+  resolvedAt: string | null;
+  createdAt: string;
+  school: { id: string; name: string; level: string; city: string | null } | null;
+  sppg: { id: string; nama: string } | null;
+  reporter: { id: string; name: string; email: string } | null;
+}
+
 // ── CRUD Sekolah / Lembaga ─────────────────────────────────────────
 export interface SchoolItem {
   id: string; name: string; level: string;

@@ -16,6 +16,7 @@ import SppgRegionsPage from '@/pages/SppgRegionsPage';
 import SppgVerificationPage from '@/pages/sppg-verification';
 import SppgProfilePage from '@/pages/SppgProfilePage';
 import OmprengReportsPage from '@/pages/OmprengReportsPage';
+import IncidentsPage from '@/pages/IncidentsPage';
 
 export default function App() {
   return (
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="nutrition" element={<NutritionPage />} />
             <Route path="distribution" element={<DistributionPage />} />
             <Route path="ompreng-reports" element={<OmprengReportsPage />} />
+            <Route path="incidents" element={<IncidentsPage />} />
             <Route path="foods" element={<FoodsPage />} />
             <Route path="institutions" element={<InstitutionsPage />} />
 

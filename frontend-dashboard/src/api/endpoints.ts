@@ -12,6 +12,7 @@ import type {
   UserItem, UserSummary, CreateUserPayload, UpdateUserPayload,
   PicAccountItem, CreatePicAccountPayload, UpdatePicAccountPayload,
   OmprengReportItem, OmprengReportSummary,
+  IncidentItem, IncidentSummary,
   PaginatedResponse,
 } from '@/types/api.types';
 
@@ -277,6 +278,20 @@ export const omprengReportsApi = {
     startDate?: string; endDate?: string; page?: number; limit?: number;
   }) =>
     apiClient.get<{ success: boolean; data: PaginatedResponse<OmprengReportItem> }>('/ompreng-reports', { params }),
+};
+
+// ── Laporan Insiden Keamanan Pangan ───────────────────────────────────
+export const incidentsApi = {
+  summary: (params?: { search?: string; status?: string; severity?: string }) =>
+    apiClient.get<{ success: boolean; data: IncidentSummary }>('/incidents/summary', { params }),
+
+  list: (params?: {
+    search?: string; status?: string; severity?: string; page?: number; limit?: number;
+  }) =>
+    apiClient.get<{ success: boolean; data: PaginatedResponse<IncidentItem> }>('/incidents', { params }),
+
+  updateStatus: (id: string, status: 'OPEN' | 'INVESTIGATING' | 'RESOLVED') =>
+    apiClient.patch<{ success: boolean; message: string; data: IncidentItem }>(`/incidents/${id}/status`, { status }),
 };
 
 // ── SPPG (Wilayah SPPG) ──────────────────────────────────────────────
