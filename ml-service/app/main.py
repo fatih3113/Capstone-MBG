@@ -237,6 +237,8 @@ class ChatResponse(BaseModel):
     sources: List[str]
     retrieval_mode: str
     model: str
+    tools_used: List[str] = []
+    pending_actions: List[Dict[str, Any]] = []
 
 
 @app.post("/chat", response_model=ChatResponse)

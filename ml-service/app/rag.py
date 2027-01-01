@@ -212,6 +212,425 @@ def retrieve_context(query: str, top_k: int = 4) -> Tuple[List[Dict[str, str]], 
     return _keyword_retrieve(query, chunks, top_k), "keyword"
 
 
+MAX_AGENT_STEPS = 5
+
+AGENT_TOOLS: List[Dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_nutrition_kb",
+            "description": (
+                "Mencari informasi resmi dari Knowledge Base MBG Nutrition (Program MBG, "
+                "AKG Permenkes 2019, Gizi Seimbang Isi Piringku, Alergi & Keamanan Pangan). "
+                "Gunakan tool ini saat pengguna bertanya teori gizi, porsi, AKG, aturan MBG, atau keamanan pangan."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Kata kunci atau pertanyaan pencarian untuk Knowledge Base gizi/MBG.",
+                    }
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_today_menu",
+            "description": (
+                "Mengambil daftar menu MBG hari ini untuk sekolah/SPPG pengguna. "
+                "Gunakan tool ini saat pengguna menanyakan menu hari ini, lauk hari ini, atau kecocokan menu."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {},
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "check_user_allergies",
+            "description": (
+                "Memeriksa catatan alergi makanan pengguna serta mencocokkannya dengan menu MBG hari ini bila tersedia."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {},
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "submit_menu_request",
+            "description": (
+                "Mengajukan usulan menu MBG baru ke sistem. "
+                "PENTING (Pagar Pengaman): Hanya set confirmed=true jika pengguna sudah secara eksplisit menyetujui/mengonfirmasi "
+                "pengiriman usulan menu tersebut pada percakapan. Jika belum dikonfirmasi, set confirmed=false."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "menu_name": {
+                        "type": "string",
+                        "description": "Nama menu yang diusulkan (singkat dan jelas).",
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Alasan atau manfaat usulan menu tersebut.",
+                    },
+                    "confirmed": {
+                        "type": "boolean",
+                        "description": "true hanya jika user sudah mengonfirmasi secara eksplisit.",
+                    },
+                },
+                "required": ["menu_name", "confirmed"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "report_food_incident",
+            "description": (
+                "Melaporkan insiden keamanan pangan (hanya untuk PIC Sekolah / Admin). "
+                "PENTING (Pagar Pengaman): Hanya set confirmed=true jika pengguna sudah mengonfirmasi secara eksplisit."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "description": {
+                        "type": "string",
+                        "description": "Deskripsi singkat insiden keamanan pangan.",
+                    },
+                    "severity": {
+                        "type": "string",
+                        "enum": ["LOW", "MEDIUM", "HIGH"],
+                        "description": "Tingkat keparahan insiden.",
+                    },
+                    "affected_count": {
+                        "type": "integer",
+                        "description": "Perkiraan jumlah siswa terdampak.",
+                    },
+                    "confirmed": {
+                        "type": "boolean",
+                        "description": "true hanya jika user sudah mengonfirmasi secara eksplisit.",
+                    },
+                },
+                "required": ["description", "confirmed"],
+            },
+        },
+    },
+]
+
+
+def _gemini_function_declarations() -> List[Dict[str, Any]]:
+    decls: List[Dict[str, Any]] = []
+    for t in AGENT_TOOLS:
+        fn = t["function"]
+        decls.append(
+            {
+                "name": fn["name"],
+                "description": fn["description"],
+                "parameters": fn["parameters"],
+            }
+        )
+    return decls
+
+
+def _execute_agent_tool(
+    name: str,
+    args: Dict[str, Any],
+    user_context: Optional[Dict[str, Any]],
+    state: Dict[str, Any],
+) -> str:
+    """Menjalankan tool yang dipilih oleh LLM dan mencatat metadata eksekusi."""
+    state["tools_used"].append(name)
+    ctx = user_context or {}
+
+    if name == "search_nutrition_kb":
+        query = str(args.get("query") or "").strip() or "program MBG gizi seimbang"
+        retrieved, mode = retrieve_context(query, top_k=4)
+        state["retrieval_mode"] = mode
+        for c in retrieved:
+            if c["source"] not in state["sources"]:
+                state["sources"].append(c["source"])
+        if not retrieved:
+            return json.dumps({"status": "empty", "results": []}, ensure_ascii=False)
+        return json.dumps(
+            {
+                "status": "ok",
+                "mode": mode,
+                "results": [{"source": c["source"], "content": c["text"]} for c in retrieved],
+            },
+            ensure_ascii=False,
+        )
+
+    if name == "get_today_menu":
+        today_menu = ctx.get("today_menu")
+        if not today_menu:
+            return json.dumps(
+                {
+                    "status": "not_scheduled",
+                    "message": "Belum ada jadwal menu MBG hari ini untuk sekolah pengguna.",
+                },
+                ensure_ascii=False,
+            )
+        return json.dumps(
+            {
+                "status": "ok",
+                "school_level": ctx.get("school_level") or "",
+                "today_menu": today_menu,
+            },
+            ensure_ascii=False,
+        )
+
+    if name == "check_user_allergies":
+        allergies = [str(a) for a in (ctx.get("allergies") or []) if str(a).strip()]
+        allergy_other = str(ctx.get("allergy_other") or "").strip()
+        today_menu = str(ctx.get("today_menu") or "").lower()
+        potential_matches: List[str] = []
+        for al in allergies:
+            if al.lower() != "lainnya" and al.lower() in today_menu:
+                potential_matches.append(al)
+        if allergy_other and allergy_other.lower() in today_menu:
+            potential_matches.append(allergy_other)
+        return json.dumps(
+            {
+                "status": "ok",
+                "allergies": allergies,
+                "allergy_other": allergy_other or None,
+                "today_menu_checked": bool(today_menu),
+                "potential_allergen_matches": potential_matches,
+            },
+            ensure_ascii=False,
+        )
+
+    if name == "submit_menu_request":
+        menu_name = str(args.get("menu_name") or "").strip()
+        reason = str(args.get("reason") or "").strip()
+        confirmed = bool(args.get("confirmed", False))
+        if not menu_name:
+            return json.dumps({"status": "error", "message": "menu_name wajib diisi."}, ensure_ascii=False)
+        if not confirmed:
+            return json.dumps(
+                {
+                    "status": "confirmation_required",
+                    "menu_name": menu_name,
+                    "reason": reason,
+                    "instruction": "Tanyakan konfirmasi eksplisit ke pengguna sebelum mengirim usulan menu ini.",
+                },
+                ensure_ascii=False,
+            )
+        state["pending_actions"].append(
+            {
+                "type": "submit_menu_request",
+                "menu_name": menu_name,
+                "reason": reason,
+            }
+        )
+        return json.dumps(
+            {
+                "status": "queued_for_execution",
+                "menu_name": menu_name,
+                "reason": reason,
+            },
+            ensure_ascii=False,
+        )
+
+    if name == "report_food_incident":
+        role = str(ctx.get("role") or "student").lower()
+        allowed_roles = {"pic", "pic_sekolah", "admin", "sppg_admin", "bgn_admin"}
+        if role not in allowed_roles:
+            return json.dumps(
+                {
+                    "status": "forbidden",
+                    "message": "Pelaporan insiden resmi hanya dapat dilakukan oleh PIC Sekolah atau Admin. Sarankan siswa melapor ke PIC Sekolah / guru.",
+                },
+                ensure_ascii=False,
+            )
+        description = str(args.get("description") or "").strip()
+        severity = str(args.get("severity") or "LOW").upper()
+        if severity not in {"LOW", "MEDIUM", "HIGH"}:
+            severity = "LOW"
+        affected_count = int(args.get("affected_count") or 1)
+        confirmed = bool(args.get("confirmed", False))
+        if not description:
+            return json.dumps({"status": "error", "message": "description wajib diisi."}, ensure_ascii=False)
+        if not confirmed:
+            return json.dumps(
+                {
+                    "status": "confirmation_required",
+                    "description": description,
+                    "severity": severity,
+                    "affected_count": affected_count,
+                    "instruction": "Tanyakan konfirmasi eksplisit ke pengguna sebelum mengirim laporan insiden ini.",
+                },
+                ensure_ascii=False,
+            )
+        state["pending_actions"].append(
+            {
+                "type": "report_food_incident",
+                "description": description,
+                "severity": severity,
+                "affected_count": max(0, affected_count),
+            }
+        )
+        return json.dumps(
+            {
+                "status": "queued_for_execution",
+                "description": description,
+                "severity": severity,
+                "affected_count": max(0, affected_count),
+            },
+            ensure_ascii=False,
+        )
+
+    return json.dumps({"status": "unknown_tool", "name": name}, ensure_ascii=False)
+
+
+def _run_openai_agent_loop(
+    base_url: str,
+    api_key: str,
+    model_name: str,
+    system_instruction: str,
+    message: str,
+    history: Optional[List[Dict[str, str]]],
+    user_context: Optional[Dict[str, Any]],
+    state: Dict[str, Any],
+) -> str:
+    messages: List[Dict[str, Any]] = [{"role": "system", "content": system_instruction}]
+    if history:
+        for turn in history[-6:]:
+            role = "assistant" if turn.get("role") == "assistant" else "user"
+            txt = (turn.get("content") or "").strip()
+            if txt:
+                messages.append({"role": role, "content": txt})
+    messages.append({"role": "user", "content": message.strip()})
+
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    url = f"{base_url}/chat/completions"
+
+    for _ in range(MAX_AGENT_STEPS):
+        payload = {
+            "model": model_name,
+            "messages": messages,
+            "tools": AGENT_TOOLS,
+            "tool_choice": "auto",
+            "temperature": 0.3,
+            "max_tokens": 700,
+            "stream": False,
+        }
+        resp = requests.post(url, json=payload, headers=headers, timeout=45)
+        if resp.status_code != 200:
+            raise RuntimeError(f"AI Router status {resp.status_code}: {resp.text[:250]}")
+
+        data = resp.json()
+        choices = data.get("choices") or []
+        if not choices:
+            return ""
+        msg = choices[0].get("message") or {}
+        tool_calls = msg.get("tool_calls") or []
+        if not tool_calls:
+            return (msg.get("content") or "").strip()
+
+        messages.append(
+            {
+                "role": "assistant",
+                "content": msg.get("content") or "",
+                "tool_calls": tool_calls,
+            }
+        )
+        for tc in tool_calls:
+            fn = tc.get("function") or {}
+            fn_name = fn.get("name") or ""
+            raw_args = fn.get("arguments") or "{}"
+            try:
+                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
+            except Exception:
+                parsed_args = {}
+            tool_result = _execute_agent_tool(fn_name, parsed_args, user_context, state)
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tc.get("id") or fn_name,
+                    "content": tool_result,
+                }
+            )
+
+    return ""
+
+
+def _run_gemini_agent_loop(
+    api_key: str,
+    model_name: str,
+    system_instruction: str,
+    message: str,
+    history: Optional[List[Dict[str, str]]],
+    user_context: Optional[Dict[str, Any]],
+    state: Dict[str, Any],
+) -> str:
+    contents: List[Dict[str, Any]] = []
+    if history:
+        for turn in history[-6:]:
+            role = "model" if turn.get("role") == "assistant" else "user"
+            txt = (turn.get("content") or "").strip()
+            if txt:
+                contents.append({"role": role, "parts": [{"text": txt}]})
+    contents.append({"role": "user", "parts": [{"text": message.strip()}]})
+
+    url = f"{GEMINI_API_BASE}/models/{model_name}:generateContent?key={api_key}"
+    tool_defs = [{"functionDeclarations": _gemini_function_declarations()}]
+
+    for _ in range(MAX_AGENT_STEPS):
+        payload = {
+            "system_instruction": {"parts": [{"text": system_instruction}]},
+            "contents": contents,
+            "tools": tool_defs,
+            "generationConfig": {
+                "temperature": 0.3,
+                "maxOutputTokens": 700,
+            },
+        }
+        resp = requests.post(url, json=payload, timeout=25)
+        if resp.status_code != 200:
+            logger.error(f"Gemini generateContent error {resp.status_code}: {resp.text[:300]}")
+            raise RuntimeError(f"Gemini API mengembalikan status {resp.status_code}")
+
+        data = resp.json()
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return ""
+        parts = candidates[0].get("content", {}).get("parts") or []
+        fn_calls = [p["functionCall"] for p in parts if "functionCall" in p]
+        if not fn_calls:
+            return "".join(p.get("text", "") for p in parts).strip()
+
+        contents.append({"role": "model", "parts": parts})
+        response_parts: List[Dict[str, Any]] = []
+        for fc in fn_calls:
+            fn_name = fc.get("name") or ""
+            fn_args = fc.get("args") or {}
+            tool_result = _execute_agent_tool(fn_name, fn_args, user_context, state)
+            response_parts.append(
+                {
+                    "functionResponse": {
+                        "name": fn_name,
+                        "response": {"result": json.loads(tool_result)},
+                    }
+                }
+            )
+        contents.append({"role": "user", "parts": response_parts})
+
+    return ""
+
+
 def _call_openai_compatible(
     base_url: str,
     api_key: str,
@@ -322,88 +741,127 @@ def generate_rag_answer(
             "AI_BASE_URL maupun GEMINI_API_KEY belum dikonfigurasi di ml-service/.env"
         )
 
-    retrieved, mode = retrieve_context(message, top_k=4)
-    sources = list(dict.fromkeys(c["source"] for c in retrieved))
-
-    rag_block = "\n\n---\n\n".join(
-        f"[Sumber: {c['source']}]\n{c['text']}" for c in retrieved
-    )
-
     dynamic_lines: List[str] = []
     if user_context:
         if user_context.get("name"):
             dynamic_lines.append(f"- Nama pengguna: {user_context['name']}")
+        if user_context.get("role"):
+            dynamic_lines.append(f"- Peran pengguna: {user_context['role']}")
         if user_context.get("school_level"):
             dynamic_lines.append(f"- Jenjang/Lembaga: {user_context['school_level']}")
-        allergies = user_context.get("allergies") or []
-        allergy_other = user_context.get("allergy_other")
-        if allergies or allergy_other:
-            al_str = ", ".join(str(a) for a in allergies)
-            if allergy_other:
-                al_str = f"{al_str} ({allergy_other})".strip()
-            dynamic_lines.append(f"- Alergi tercatat pengguna: {al_str}")
-        else:
-            dynamic_lines.append("- Alergi tercatat pengguna: tidak ada")
 
-        today_menu = user_context.get("today_menu")
-        if today_menu:
-            dynamic_lines.append(f"- Menu MBG hari ini untuk sekolah/SPPG pengguna: {today_menu}")
+    dynamic_block = "\n".join(dynamic_lines) if dynamic_lines else "Tidak ada metadata profil pengguna."
 
-    dynamic_block = "\n".join(dynamic_lines) if dynamic_lines else "Tidak ada data konteks pengguna."
-
-    system_instruction = (
-        "Kamu adalah Asisten Gizi MBG di aplikasi MBG Nutrition.\n"
-        "Jawablah dalam bahasa Indonesia yang ramah, ringkas, akurat, dan mudah dipahami siswa/orang tua.\n"
+    agent_system_instruction = (
+        "Kamu adalah Agen Asisten Gizi MBG di aplikasi MBG Nutrition.\n"
+        "Jawablah dalam bahasa Indonesia yang ramah, ringkas, akurat, dan mudah dipahami siswa/orang tua/PIC sekolah.\n"
         "Aturan wajib:\n"
-        "1. Fokus hanya pada topik Program Makan Bergizi Gratis (MBG), gizi seimbang, AKG, isi piringku, alergi makanan, keamanan pangan, dan menu MBG pengguna.\n"
-        "2. Utamakan informasi dari KONTEKS PENGETAHUAN (RAG) dan KONTEKS PENGGUNA di bawah.\n"
-        "3. Jika pertanyaan menyangkut menu hari ini atau alergi pengguna dan datanya tersedia di KONTEKS PENGGUNA, jelaskan secara spesifik dan beri peringatan bila ada bahan berpotensi memicu alergi.\n"
-        "4. Jika pertanyaan di luar topik MBG/gizi (mis. politik, koding, hiburan), tolak dengan sopan dan arahkan kembali ke topik gizi & MBG.\n"
-        "5. Untuk keluhan medis/alergi berat, sarankan berkonsultasi dengan tenaga kesehatan/dokter.\n\n"
-        f"=== KONTEKS PENGETAHUAN (RAG) ===\n{rag_block}\n\n"
-        f"=== KONTEKS PENGGUNA ===\n{dynamic_block}"
+        "1. Fokus hanya pada topik Program Makan Bergizi Gratis (MBG), gizi seimbang, AKG, isi piringku, alergi makanan, keamanan pangan, menu MBG, usulan menu, dan pelaporan insiden.\n"
+        "2. Gunakan tools yang tersedia secara aktif saat membutuhkan data nyata:\n"
+        "   - Gunakan search_nutrition_kb untuk pertanyaan teori gizi, AKG, isi piringku, atau aturan MBG.\n"
+        "   - Gunakan get_today_menu untuk mengecek menu MBG hari ini.\n"
+        "   - Gunakan check_user_allergies untuk mengecek alergi pengguna dan kecocokan dengan menu.\n"
+        "   - Gunakan submit_menu_request / report_food_incident HANYA setelah meminta konfirmasi eksplisit pengguna (confirmed=false dulu, lalu confirmed=true setelah user setuju).\n"
+        "3. Jika pertanyaan di luar topik MBG/gizi (mis. politik, koding, hiburan), tolak dengan sopan tanpa memanggil tool.\n"
+        "4. Untuk keluhan medis/alergi berat, sarankan berkonsultasi dengan tenaga kesehatan/dokter.\n\n"
+        f"=== PROFIL PENGGUNA ===\n{dynamic_block}"
     )
 
+    state: Dict[str, Any] = {
+        "sources": [],
+        "retrieval_mode": "agent",
+        "tools_used": [],
+        "pending_actions": [],
+    }
     used_model = router_model if router_base else _get_chat_model()
     answer = ""
 
     if router_base:
         try:
-            answer = _call_openai_compatible(
+            answer = _run_openai_agent_loop(
                 router_base,
                 router_key,
                 router_model,
-                system_instruction,
+                agent_system_instruction,
                 message,
                 history,
+                user_context,
+                state,
             )
         except Exception as exc:
-            logger.warning(f"AI Router gagal ({exc}); cek fallback Gemini...")
-            if not gemini_key:
-                raise RuntimeError(f"AI Router gagal dihubungi: {exc}")
-            used_model = _get_chat_model()
-            answer = _call_gemini_direct(
+            logger.warning(f"Agent Loop OpenAI-compatible gagal ({exc}); mencoba fallback...")
+            if gemini_key:
+                try:
+                    used_model = _get_chat_model()
+                    answer = _run_gemini_agent_loop(
+                        gemini_key,
+                        used_model,
+                        agent_system_instruction,
+                        message,
+                        history,
+                        user_context,
+                        state,
+                    )
+                except Exception as gem_exc:
+                    logger.warning(f"Gemini Agent Loop gagal ({gem_exc}); fallback ke RAG statis...")
+            if not answer:
+                # Fallback terakhir: mode RAG langsung tanpa tool calling
+                retrieved, mode = retrieve_context(message, top_k=4)
+                state["sources"] = list(dict.fromkeys(c["source"] for c in retrieved))
+                state["retrieval_mode"] = mode
+                rag_block = "\n\n---\n\n".join(
+                    f"[Sumber: {c['source']}]\n{c['text']}" for c in retrieved
+                )
+                fallback_sys = (
+                    f"{agent_system_instruction}\n\n"
+                    f"=== KONTEKS PENGETAHUAN (RAG) ===\n{rag_block}"
+                )
+                try:
+                    answer = _call_openai_compatible(
+                        router_base, router_key, router_model, fallback_sys, message, history
+                    )
+                except Exception:
+                    if not gemini_key:
+                        raise RuntimeError(f"AI Router gagal dihubungi: {exc}")
+                    used_model = _get_chat_model()
+                    answer = _call_gemini_direct(
+                        gemini_key, used_model, fallback_sys, message, history
+                    )
+    else:
+        try:
+            answer = _run_gemini_agent_loop(
                 gemini_key,
                 used_model,
-                system_instruction,
+                agent_system_instruction,
                 message,
                 history,
+                user_context,
+                state,
             )
-    else:
-        answer = _call_gemini_direct(
-            gemini_key,
-            used_model,
-            system_instruction,
-            message,
-            history,
-        )
+        except Exception as exc:
+            logger.warning(f"Gemini Agent Loop gagal ({exc}); fallback ke RAG statis...")
+            retrieved, mode = retrieve_context(message, top_k=4)
+            state["sources"] = list(dict.fromkeys(c["source"] for c in retrieved))
+            state["retrieval_mode"] = mode
+            rag_block = "\n\n---\n\n".join(
+                f"[Sumber: {c['source']}]\n{c['text']}" for c in retrieved
+            )
+            fallback_sys = (
+                f"{agent_system_instruction}\n\n"
+                f"=== KONTEKS PENGETAHUAN (RAG) ===\n{rag_block}"
+            )
+            answer = _call_gemini_direct(
+                gemini_key, used_model, fallback_sys, message, history
+            )
 
     if not answer:
         answer = "Maaf, saya belum bisa memproses pertanyaan tersebut saat ini. Silakan coba tanyakan hal lain seputar MBG atau gizi."
 
     return {
         "answer": answer,
-        "sources": sources,
-        "retrieval_mode": mode,
+        "sources": state["sources"],
+        "retrieval_mode": state["retrieval_mode"],
         "model": used_model,
+        "tools_used": state["tools_used"],
+        "pending_actions": state["pending_actions"],
     }

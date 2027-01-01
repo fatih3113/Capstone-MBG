@@ -45,10 +45,13 @@ export class ChatController {
         where: { id: req.userId! },
         select: {
           name: true,
+          role: true,
           schoolId: true,
+          sppgId: true,
           schoolLevel: true,
           allergies: true,
           allergyOther: true,
+          school: { select: { sppgId: true } },
         },
       });
 
@@ -78,7 +81,7 @@ export class ChatController {
 
       const mlBase = (process.env.ML_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 30000);
+      const timer = setTimeout(() => controller.abort(), 35000);
 
       try {
         const mlResp = await fetch(`${mlBase}/chat`, {
@@ -89,6 +92,7 @@ export class ChatController {
             history,
             user_context: {
               name: user?.name,
+              role: user?.role ?? 'student',
               school_level: user?.schoolLevel,
               allergies: user?.allergies ?? [],
               allergy_other: user?.allergyOther,
@@ -111,12 +115,115 @@ export class ChatController {
           return;
         }
 
+        const pendingActions: any[] = Array.isArray(mlData.pending_actions)
+          ? mlData.pending_actions
+          : [];
+        const executedActions: Array<{ type: string; status: string; message: string }> = [];
+
+        for (const act of pendingActions) {
+          if (!act || typeof act !== 'object') continue;
+
+          if (act.type === 'submit_menu_request') {
+            const cleanName = String(act.menu_name || '').trim().replace(/\s+/g, ' ');
+            const reason = act.reason ? String(act.reason).trim() : null;
+            if (!cleanName) continue;
+
+            const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+            const recentRequests = await prisma.menuRequest.findMany({
+              where: { userId: req.userId!, submittedAt: { gte: sevenDaysAgo } },
+              take: 20,
+            });
+            const hasDuplicate = recentRequests.some(
+              (r) =>
+                r.menuName.trim().replace(/\s+/g, ' ').toLowerCase() === cleanName.toLowerCase() &&
+                r.status !== 'rejected',
+            );
+            if (hasDuplicate) {
+              executedActions.push({
+                type: 'submit_menu_request',
+                status: 'blocked',
+                message: `Usulan "${cleanName}" sudah pernah dikirim minggu ini.`,
+              });
+              continue;
+            }
+            if (recentRequests.length >= 2) {
+              executedActions.push({
+                type: 'submit_menu_request',
+                status: 'blocked',
+                message: 'Kuota usulan menu minggu ini sudah penuh (maksimal 2 usulan per minggu).',
+              });
+              continue;
+            }
+
+            await prisma.menuRequest.create({
+              data: {
+                userId: req.userId!,
+                menuName: cleanName,
+                reason,
+                status: 'received',
+              },
+            });
+            executedActions.push({
+              type: 'submit_menu_request',
+              status: 'success',
+              message: `Usulan menu "${cleanName}" berhasil disimpan ke sistem.`,
+            });
+          } else if (act.type === 'report_food_incident') {
+            const role = String(user?.role || '').toLowerCase();
+            const allowedRoles = ['pic', 'pic_sekolah', 'admin', 'sppg_admin', 'bgn_admin'];
+            const sppgId = user?.sppgId || user?.school?.sppgId;
+            if (!allowedRoles.includes(role) || !sppgId) {
+              executedActions.push({
+                type: 'report_food_incident',
+                status: 'blocked',
+                message: 'Laporan insiden resmi hanya dapat dikirim oleh PIC Sekolah / Admin yang terhubung dengan SPPG.',
+              });
+              continue;
+            }
+
+            const description = String(act.description || '').trim();
+            if (!description) continue;
+            const severity = ['LOW', 'MEDIUM', 'HIGH'].includes(String(act.severity || '').toUpperCase())
+              ? String(act.severity).toUpperCase()
+              : 'LOW';
+            const affectedCount = Math.max(0, Number(act.affected_count ?? 1) || 0);
+            const now = new Date();
+            const incidentDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+
+            await prisma.foodSafetyIncident.create({
+              data: {
+                sppgId,
+                schoolId: user?.schoolId || null,
+                reportedBy: req.userId!,
+                incidentDate,
+                severity,
+                affectedCount,
+                description,
+                status: 'OPEN',
+              },
+            });
+            executedActions.push({
+              type: 'report_food_incident',
+              status: 'success',
+              message: `Laporan insiden (${severity}) berhasil dicatat ke dashboard SPPG.`,
+            });
+          }
+        }
+
+        let finalAnswer = String(mlData.answer || '');
+        if (executedActions.length > 0) {
+          const actionNotes = executedActions.map((a) => `• ${a.message}`).join('\n');
+          finalAnswer = `${finalAnswer}\n\n[Status Aksi Agen]\n${actionNotes}`.trim();
+        }
+
         res.json(
           ApiResponse.success({
-            answer: mlData.answer,
+            answer: finalAnswer,
             sources: Array.isArray(mlData.sources) ? mlData.sources : [],
             retrieval_mode: mlData.retrieval_mode ?? 'unknown',
             model: mlData.model ?? '',
+            tools_used: Array.isArray(mlData.tools_used) ? mlData.tools_used : [],
+            executed_actions: executedActions,
           }),
         );
       } catch (err: any) {
