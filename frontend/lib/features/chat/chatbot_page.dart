@@ -35,7 +35,25 @@ class _ChatbotPageState extends State<ChatbotPage> {
     (label: 'Menu MBG hari ini apa?', icon: Icons.restaurant_menu_rounded),
     (label: 'Aturan Isi Piringku?', icon: Icons.pie_chart_outline_rounded),
     (label: 'Alergi yang dipantau?', icon: Icons.health_and_safety_outlined),
+    (label: 'Saya mau usul menu baru', icon: Icons.add_comment_outlined),
   ];
+
+  static String _toolLabel(String toolName) {
+    switch (toolName) {
+      case 'get_today_menu':
+        return 'Cek Menu Hari Ini';
+      case 'check_user_allergies':
+        return 'Cek Alergi';
+      case 'search_nutrition_kb':
+        return 'Cari KB Gizi';
+      case 'submit_menu_request':
+        return 'Usulan Menu';
+      case 'report_food_incident':
+        return 'Lapor Insiden';
+      default:
+        return toolName;
+    }
+  }
 
   @override
   void dispose() {
@@ -85,6 +103,8 @@ class _ChatbotPageState extends State<ChatbotPage> {
             role: 'assistant',
             content: res.data!.answer,
             sources: res.data!.sources,
+            toolsUsed: res.data!.toolsUsed,
+            executedActions: res.data!.executedActions,
           ),
         );
       } else {
@@ -434,6 +454,97 @@ class _ChatbotPageState extends State<ChatbotPage> {
                       height: 1.48,
                     ),
                   ),
+                  if (msg.toolsUsed.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: msg.toolsUsed.toSet().map((tool) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFBFDBFE),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.build_circle_outlined,
+                                size: 12,
+                                color: Color(0xFF1D4ED8),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _toolLabel(tool),
+                                style: AppTextStyles.caption.copyWith(
+                                  color: const Color(0xFF1E40AF),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                  if (msg.executedActions.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    ...msg.executedActions.map((act) {
+                      final isOk = act.status == 'success';
+                      return Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isOk
+                              ? const Color(0xFFECFDF5)
+                              : const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isOk
+                                ? const Color(0xFFA7F3D0)
+                                : const Color(0xFFFDE68A),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              isOk
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.info_outline_rounded,
+                              size: 16,
+                              color: isOk
+                                  ? const Color(0xFF059669)
+                                  : const Color(0xFFD97706),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                act.message,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: isOk
+                                      ? const Color(0xFF065F46)
+                                      : const Color(0xFF92400E),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
                   if (msg.sources.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Wrap(
@@ -518,7 +629,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  'Asisten Gizi sedang mengetik...',
+                  'Asisten Gizi sedang berpikir...',
                   style: AppTextStyles.bodySmall
                       .copyWith(color: AppColors.textSecondary),
                 ),
