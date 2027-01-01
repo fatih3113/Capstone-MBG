@@ -109,6 +109,11 @@ def _chunk_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+_HTTP_SESSION = requests.Session()
+_MEM_CHUNKS: Optional[List[Dict[str, str]]] = None
+_MEM_MATRIX: Optional[np.ndarray] = None
+
+
 def _embed_texts(texts: List[str], task_type: str) -> Optional[List[List[float]]]:
     api_key = _get_api_key()
     if not api_key or not texts:
@@ -126,7 +131,7 @@ def _embed_texts(texts: List[str], task_type: str) -> Optional[List[List[float]]
     ]
 
     try:
-        resp = requests.post(url, json={"requests": requests_body}, timeout=15)
+        resp = _HTTP_SESSION.post(url, json={"requests": requests_body}, timeout=5)
         if resp.status_code != 200:
             logger.warning(f"Gemini embedding status {resp.status_code}: {resp.text[:200]}")
             return None
@@ -193,11 +198,16 @@ def _keyword_retrieve(query: str, chunks: List[Dict[str, str]], top_k: int) -> L
 
 
 def retrieve_context(query: str, top_k: int = 4) -> Tuple[List[Dict[str, str]], str]:
-    chunks = _load_chunks()
+    global _MEM_CHUNKS, _MEM_MATRIX
+    if _MEM_CHUNKS is None:
+        _MEM_CHUNKS = _load_chunks()
+    chunks = _MEM_CHUNKS
     if not chunks:
         return [], "empty"
 
-    matrix = _get_kb_embeddings(chunks)
+    if _MEM_MATRIX is None:
+        _MEM_MATRIX = _get_kb_embeddings(chunks)
+    matrix = _MEM_MATRIX
     if matrix is not None:
         q_vecs = _embed_texts([query], task_type="RETRIEVAL_QUERY")
         if q_vecs is not None and len(q_vecs) == 1:
@@ -212,7 +222,7 @@ def retrieve_context(query: str, top_k: int = 4) -> Tuple[List[Dict[str, str]], 
     return _keyword_retrieve(query, chunks, top_k), "keyword"
 
 
-MAX_AGENT_STEPS = 5
+MAX_AGENT_STEPS = 3
 
 AGENT_TOOLS: List[Dict[str, Any]] = [
     {
@@ -505,7 +515,7 @@ def _run_openai_agent_loop(
 ) -> str:
     messages: List[Dict[str, Any]] = [{"role": "system", "content": system_instruction}]
     if history:
-        for turn in history[-6:]:
+        for turn in history[-4:]:
             role = "assistant" if turn.get("role") == "assistant" else "user"
             txt = (turn.get("content") or "").strip()
             if txt:
@@ -524,10 +534,10 @@ def _run_openai_agent_loop(
             "tools": AGENT_TOOLS,
             "tool_choice": "auto",
             "temperature": 0.3,
-            "max_tokens": 700,
+            "max_tokens": 450,
             "stream": False,
         }
-        resp = requests.post(url, json=payload, headers=headers, timeout=45)
+        resp = _HTTP_SESSION.post(url, json=payload, headers=headers, timeout=15)
         if resp.status_code != 200:
             raise RuntimeError(f"AI Router status {resp.status_code}: {resp.text[:250]}")
 
@@ -578,7 +588,7 @@ def _run_gemini_agent_loop(
 ) -> str:
     contents: List[Dict[str, Any]] = []
     if history:
-        for turn in history[-6:]:
+        for turn in history[-4:]:
             role = "model" if turn.get("role") == "assistant" else "user"
             txt = (turn.get("content") or "").strip()
             if txt:
@@ -595,10 +605,10 @@ def _run_gemini_agent_loop(
             "tools": tool_defs,
             "generationConfig": {
                 "temperature": 0.3,
-                "maxOutputTokens": 700,
+                "maxOutputTokens": 450,
             },
         }
-        resp = requests.post(url, json=payload, timeout=25)
+        resp = _HTTP_SESSION.post(url, json=payload, timeout=15)
         if resp.status_code != 200:
             logger.error(f"Gemini generateContent error {resp.status_code}: {resp.text[:300]}")
             raise RuntimeError(f"Gemini API mengembalikan status {resp.status_code}")
