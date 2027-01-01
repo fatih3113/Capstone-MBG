@@ -87,6 +87,9 @@ class ChatService {
           'message': message.trim(),
           'history': history.map((m) => m.toHistoryJson()).toList(),
         },
+        options: Options(
+          receiveTimeout: const Duration(seconds: 60),
+        ),
       );
       return ApiResponse.fromJson(
         response.data,

@@ -81,7 +81,7 @@ export class ChatController {
 
       const mlBase = (process.env.ML_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 35000);
+      const timer = setTimeout(() => controller.abort(), 55000);
 
       try {
         const mlResp = await fetch(`${mlBase}/chat`, {
