@@ -574,6 +574,19 @@ def _run_openai_agent_loop(
                 }
             )
 
+    # Jika masih ada tool_calls setelah MAX_AGENT_STEPS, panggil sekali lagi tanpa tools agar LLM merangkum jawaban
+    final_payload = {
+        "model": model_name,
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": 450,
+        "stream": False,
+    }
+    resp = _HTTP_SESSION.post(url, json=final_payload, headers=headers, timeout=15)
+    if resp.status_code == 200:
+        choices = resp.json().get("choices") or []
+        if choices:
+            return (choices[0].get("message", {}).get("content") or "").strip()
     return ""
 
 
@@ -638,6 +651,21 @@ def _run_gemini_agent_loop(
             )
         contents.append({"role": "user", "parts": response_parts})
 
+    # Jika masih ada functionCall setelah MAX_AGENT_STEPS, panggil sekali lagi tanpa tools agar Gemini merangkum jawaban
+    final_payload = {
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": contents,
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 450,
+        },
+    }
+    resp = _HTTP_SESSION.post(url, json=final_payload, timeout=15)
+    if resp.status_code == 200:
+        candidates = resp.json().get("candidates") or []
+        if candidates:
+            parts = candidates[0].get("content", {}).get("parts") or []
+            return "".join(p.get("text", "") for p in parts).strip()
     return ""
 
 
@@ -787,6 +815,7 @@ def generate_rag_answer(
     answer = ""
 
     if router_base:
+        router_err: Optional[Exception] = None
         try:
             answer = _run_openai_agent_loop(
                 router_base,
@@ -799,44 +828,47 @@ def generate_rag_answer(
                 state,
             )
         except Exception as exc:
+            router_err = exc
             logger.warning(f"Agent Loop OpenAI-compatible gagal ({exc}); mencoba fallback...")
-            if gemini_key:
-                try:
-                    used_model = _get_chat_model()
-                    answer = _run_gemini_agent_loop(
-                        gemini_key,
-                        used_model,
-                        agent_system_instruction,
-                        message,
-                        history,
-                        user_context,
-                        state,
-                    )
-                except Exception as gem_exc:
-                    logger.warning(f"Gemini Agent Loop gagal ({gem_exc}); fallback ke RAG statis...")
-            if not answer:
-                # Fallback terakhir: mode RAG langsung tanpa tool calling
-                retrieved, mode = retrieve_context(message, top_k=4)
-                state["sources"] = list(dict.fromkeys(c["source"] for c in retrieved))
-                state["retrieval_mode"] = mode
-                rag_block = "\n\n---\n\n".join(
-                    f"[Sumber: {c['source']}]\n{c['text']}" for c in retrieved
+
+        if not answer and gemini_key:
+            try:
+                used_model = _get_chat_model()
+                answer = _run_gemini_agent_loop(
+                    gemini_key,
+                    used_model,
+                    agent_system_instruction,
+                    message,
+                    history,
+                    user_context,
+                    state,
                 )
-                fallback_sys = (
-                    f"{agent_system_instruction}\n\n"
-                    f"=== KONTEKS PENGETAHUAN (RAG) ===\n{rag_block}"
+            except Exception as gem_exc:
+                logger.warning(f"Gemini Agent Loop gagal ({gem_exc}); fallback ke RAG statis...")
+
+        if not answer:
+            # Fallback terakhir: mode RAG langsung tanpa tool calling
+            retrieved, mode = retrieve_context(message, top_k=4)
+            state["sources"] = list(dict.fromkeys(c["source"] for c in retrieved))
+            state["retrieval_mode"] = mode
+            rag_block = "\n\n---\n\n".join(
+                f"[Sumber: {c['source']}]\n{c['text']}" for c in retrieved
+            )
+            fallback_sys = (
+                f"{agent_system_instruction}\n\n"
+                f"=== KONTEKS PENGETAHUAN (RAG) ===\n{rag_block}"
+            )
+            try:
+                answer = _call_openai_compatible(
+                    router_base, router_key, router_model, fallback_sys, message, history
                 )
-                try:
-                    answer = _call_openai_compatible(
-                        router_base, router_key, router_model, fallback_sys, message, history
-                    )
-                except Exception:
-                    if not gemini_key:
-                        raise RuntimeError(f"AI Router gagal dihubungi: {exc}")
-                    used_model = _get_chat_model()
-                    answer = _call_gemini_direct(
-                        gemini_key, used_model, fallback_sys, message, history
-                    )
+            except Exception:
+                if not gemini_key:
+                    raise RuntimeError(f"AI Router gagal dihubungi: {router_err}")
+                used_model = _get_chat_model()
+                answer = _call_gemini_direct(
+                    gemini_key, used_model, fallback_sys, message, history
+                )
     else:
         try:
             answer = _run_gemini_agent_loop(
