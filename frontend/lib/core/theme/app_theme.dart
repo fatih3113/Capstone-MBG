@@ -186,6 +186,13 @@ class AppTheme {
 
   // darkTheme: konfigurasi tema gelap untuk kenyamanan mata di kondisi minim cahaya.
   static ThemeData get darkTheme {
+    const darkBg = Color(0xFF0F1712);
+    const darkSurface = Color(0xFF18241C);
+    const darkSurfaceAlt = Color(0xFF1E2D23);
+    const darkBorder = Color(0xFF2A3C30);
+    const darkTextPrimary = Color(0xFFF1F5F2);
+    const darkTextSecondary = Color(0xFFA3B8AA);
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -195,11 +202,95 @@ class AppTheme {
         brightness: Brightness.dark,
         primary: AppColors.primaryLight,
         onPrimary: AppColors.white,
-        background: const Color(0xFF0F1B0F),
-        surface: const Color(0xFF1A2E1A),
+        primaryContainer: const Color(0xFF1E3A24),
+        secondary: AppColors.secondaryLight,
+        onSecondary: const Color(0xFF1A1A2E),
+        surface: darkSurface,
+        onSurface: darkTextPrimary,
         error: AppColors.error,
       ),
-      scaffoldBackgroundColor: const Color(0xFF0F1B0F),
+      scaffoldBackgroundColor: darkBg,
+      cardColor: darkSurface,
+      dividerColor: darkBorder,
+      appBarTheme: AppBarTheme(
+        backgroundColor: darkSurface,
+        foregroundColor: darkTextPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        shadowColor: darkBorder,
+        centerTitle: true,
+        titleTextStyle: AppTextStyles.headlineSmall.copyWith(
+          color: darkTextPrimary,
+        ),
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+        ),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: darkSurface,
+        selectedItemColor: AppColors.primaryLight,
+        unselectedItemColor: darkTextSecondary,
+        showUnselectedLabels: true,
+        type: BottomNavigationBarType.fixed,
+        elevation: 8,
+      ),
+      cardTheme: CardThemeData(
+        color: darkSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: darkBorder, width: 1),
+        ),
+        margin: EdgeInsets.zero,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: darkSurface,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: AppTextStyles.titleMedium.copyWith(
+          color: darkTextPrimary,
+        ),
+        contentTextStyle: AppTextStyles.bodyMedium.copyWith(
+          color: darkTextSecondary,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: darkSurfaceAlt,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: darkBorder, width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primaryLight, width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        hintStyle: AppTextStyles.bodyMedium.copyWith(color: darkTextSecondary),
+        labelStyle: AppTextStyles.bodyMedium.copyWith(color: darkTextPrimary),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: darkBorder,
+        thickness: 1,
+        space: 0,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: darkSurfaceAlt,
+        contentTextStyle: AppTextStyles.bodyMedium.copyWith(
+          color: darkTextPrimary,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
     );
   }
 }

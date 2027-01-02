@@ -166,13 +166,17 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  // Wadah kartu putih untuk menyajikan deretan baris informasi profil pengguna.
+  // Wadah kartu mengikuti tema aktif untuk menyajikan deretan baris informasi profil pengguna.
   Widget _buildInfoCard(List<_InfoRow> rows) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(
+          color: isDark ? theme.dividerColor : AppColors.cardBorder,
+        ),
       ),
       child: Column(
         children: rows.map((row) => Column(
@@ -184,10 +188,21 @@ class _ProfilePageState extends State<ProfilePage> {
                 children: [
                   Icon(row.icon, color: AppColors.primary, size: 18),
                   const SizedBox(width: 12),
-                  Text(row.label, style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary)),
+                  Text(
+                    row.label,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: isDark
+                          ? theme.colorScheme.onSurface.withValues(alpha: 0.7)
+                          : AppColors.textSecondary,
+                    ),
+                  ),
                   const Spacer(),
-                  Text(row.value, style: AppTextStyles.titleSmall),
+                  Text(
+                    row.value,
+                    style: AppTextStyles.titleSmall.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -257,13 +272,17 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     }
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(
+          color: isDark ? theme.dividerColor : AppColors.cardBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,7 +292,12 @@ class _ProfilePageState extends State<ProfilePage> {
               const Icon(Icons.no_food_outlined,
                   color: AppColors.primary, size: 18),
               const SizedBox(width: 12),
-              const Text('Alergi Makanan', style: AppTextStyles.titleSmall),
+              Text(
+                'Alergi Makanan',
+                style: AppTextStyles.titleSmall.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -285,11 +309,15 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // Menyusun daftar tautan menu navigasi ke halaman lain (Edit Profil, Pengaturan, dsb).
   Widget _buildMenuCard(List<_MenuItem> items) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(
+          color: isDark ? theme.dividerColor : AppColors.cardBorder,
+        ),
       ),
       child: Column(
         children: items.map((item) => Column(
@@ -317,7 +345,12 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: Icon(item.icon, color: item.color, size: 18),
                     ),
                     const SizedBox(width: 14),
-                    Text(item.label, style: AppTextStyles.titleSmall),
+                    Text(
+                      item.label,
+                      style: AppTextStyles.titleSmall.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
                     const Spacer(),
                     const Icon(Icons.arrow_forward_ios_rounded,
                       size: 14, color: AppColors.textHint),
@@ -335,32 +368,43 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // Menampilkan kotak dialog informasi versi dan deskripsi hak cipta aplikasi.
   void _showAbout(BuildContext context) {
+    final theme = Theme.of(context);
     showDialog(
       context: context,
       useRootNavigator: true,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.white,
+        backgroundColor: theme.cardColor,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16)),
-        title: Text('MBG Nutrition', style: AppTextStyles.titleMedium),
+        title: Text(
+          'MBG Nutrition',
+          style: AppTextStyles.titleMedium.copyWith(
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Versi 1.0.0', style: AppTextStyles.bodyMedium),
+            Text(
+              'Versi 1.0.0',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               'Sistem Identifikasi dan Analisis Kandungan Gizi Menu Makan Bergizi Gratis (MBG) Berbasis Mobile.',
               style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               '© 2026 Capstone Project',
               style: AppTextStyles.caption.copyWith(
-                color: AppColors.textHint,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
               ),
             ),
           ],

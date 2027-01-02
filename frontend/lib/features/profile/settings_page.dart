@@ -117,16 +117,20 @@ class _SettingsPageState extends State<SettingsPage> {
             Text('Tentang', style: AppTextStyles.titleMedium.copyWith(
               color: AppColors.textSecondary)),
             const SizedBox(height: 10),
-            const _SettingsCard(children: [
-              const _SettingsTile(
+            _SettingsCard(children: [
+              _SettingsTile(
                 icon: Icons.info_outline,
                 label: 'Versi Aplikasi',
-                trailing: const Text('1.0.0',
-                  style: AppTextStyles.bodySmall),
+                trailing: Text(
+                  '1.0.0',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                ),
               ),
-              _SettingsTile(
+              const _SettingsTile(
                 icon: Icons.school_outlined,
-                label: 'Capstone Project 2025',
+                label: 'Capstone Project 2026',
                 trailing: SizedBox.shrink(),
               ),
             ]),
@@ -139,18 +143,22 @@ class _SettingsPageState extends State<SettingsPage> {
 
 }
 
-// Kartu berlatar putih dengan garis pembatas (Divider) tipis antar-pengaturan.
+// Kartu berlatar mengikuti tema aktif (terang/gelap) dengan garis pembatas tipis antar-pengaturan.
 class _SettingsCard extends StatelessWidget {
   final List<Widget> children;
   const _SettingsCard({required this.children});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(
+          color: isDark ? theme.dividerColor : AppColors.cardBorder,
+        ),
       ),
       child: Column(
         children: children.asMap().entries.map((e) => Column(
@@ -194,7 +202,12 @@ class _SettingsTile extends StatelessWidget {
         ),
         child: Icon(icon, color: iconColor ?? AppColors.primary, size: 18),
       ),
-      title: Text(label, style: AppTextStyles.titleSmall),
+      title: Text(
+        label,
+        style: AppTextStyles.titleSmall.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
       trailing: trailing ?? (onTap != null
           ? const Icon(Icons.arrow_forward_ios_rounded,
               size: 14, color: AppColors.textHint)
