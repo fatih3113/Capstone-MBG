@@ -337,26 +337,37 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showAbout(BuildContext context) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      useRootNavigator: true,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16)),
-        title: const Text('MBG Nutrition'),
-        content: const Column(
+        title: Text('MBG Nutrition', style: AppTextStyles.titleMedium),
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Versi 1.0.0'),
-            SizedBox(height: 8),
+            Text('Versi 1.0.0', style: AppTextStyles.bodyMedium),
+            const SizedBox(height: 8),
             Text(
               'Sistem Identifikasi dan Analisis Kandungan Gizi Menu Makan Bergizi Gratis (MBG) Berbasis Mobile.',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
-            SizedBox(height: 8),
-            Text('© 2025 Capstone Project'),
+            const SizedBox(height: 8),
+            Text(
+              '© 2026 Capstone Project',
+              style: AppTextStyles.caption.copyWith(
+                color: AppColors.textHint,
+              ),
+            ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Tutup'),
           ),
         ],
