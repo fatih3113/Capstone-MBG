@@ -3,12 +3,51 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/theme_provider.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  static const String _keyMealReminder = 'notif_meal_reminder';
+  static const String _keyNewMenu = 'notif_new_menu';
+
+  bool _mealReminder = true;
+  bool _newMenuInfo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationPrefs();
+  }
+
+  Future<void> _loadNotificationPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _mealReminder = prefs.getBool(_keyMealReminder) ?? true;
+      _newMenuInfo = prefs.getBool(_keyNewMenu) ?? false;
+    });
+  }
+
+  Future<void> _setMealReminder(bool val) async {
+    setState(() => _mealReminder = val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyMealReminder, val);
+  }
+
+  Future<void> _setNewMenuInfo(bool val) async {
+    setState(() => _newMenuInfo = val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyNewMenu, val);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,8 +96,8 @@ class SettingsPage extends StatelessWidget {
                 icon: Icons.notifications_outlined,
                 label: 'Pengingat Makan',
                 trailing: Switch(
-                  value: true,
-                  onChanged: (_) {},
+                  value: _mealReminder,
+                  onChanged: _setMealReminder,
                   activeThumbColor: AppColors.primary,
                 ),
               ),
@@ -66,8 +105,8 @@ class SettingsPage extends StatelessWidget {
                 icon: Icons.campaign_outlined,
                 label: 'Info Menu Baru',
                 trailing: Switch(
-                  value: false,
-                  onChanged: (_) {},
+                  value: _newMenuInfo,
+                  onChanged: _setNewMenuInfo,
                   activeThumbColor: AppColors.primary,
                 ),
               ),
